@@ -74,6 +74,23 @@ describe("LoaderState", () => {
   })
 
   describe("error()", () => {
+    it.each(["reset", "loaded", "complete"] as const)(
+      "clears the original cause on %s",
+      (action) => {
+        const cause = { reason: "Offline" }
+        state.error(cause)
+        expect(state.cause).toBe(cause)
+        state[action]()
+        expect(state.cause).toBeUndefined()
+      }
+    )
+
+    it("supports errors without a cause after a previous failure", () => {
+      state.error("Failed")
+      state.error()
+      expect(state.cause).toBeUndefined()
+    })
+
     it("sets status to ERROR", () => {
       state.status = STATUS.LOADING
       state.error()

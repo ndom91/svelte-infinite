@@ -140,6 +140,7 @@ it.each(["resolve", "reject"] as const)(
     old[settle]()
     await tick()
     expect(loaderState.status).toBe("LOADING")
+    expect(loaderState.cause).toBeUndefined()
     expect(loaderState.isFirstLoad).toBe(true)
     current.resolve()
     await tick()

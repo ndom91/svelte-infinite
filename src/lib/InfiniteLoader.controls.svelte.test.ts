@@ -166,3 +166,42 @@ it("ignores retained manual controls after unmount", async () => {
   await load()
   expect(triggerLoad).not.toHaveBeenCalled()
 })
+
+it.each(["throw", "report"] as const)(
+  "passes the original cause to custom errors and clears it on retry (%s)",
+  async (mode) => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const cause = mode === "throw" ? new Error("offline") : { code: 429 }
+    let retry!: () => Promise<void>
+    let received: unknown
+    const { triggerLoad, loaderState } = renderLoader({
+      error: createRawSnippet<[() => Promise<void>, boolean, unknown]>(
+        (getRetry, _disabled, getCause) => {
+          retry = getRetry()
+          received = getCause()
+          return { render: () => "<span>Failed</span>" }
+        }
+      )
+    })
+    triggerLoad.mockImplementationOnce(async (state) => {
+      if (mode === "throw") throw cause
+      state.error(cause)
+    })
+    Observer.current.intersect()
+    await tick()
+    expect(received).toBe(cause)
+    expect(loaderState.cause).toBe(cause)
+    const pending = retry()
+    expect(loaderState.cause).toBeUndefined()
+    await pending
+  }
+)
+
+it("keeps failure details out of the default error message", async () => {
+  const { triggerLoad } = renderLoader()
+  triggerLoad.mockImplementationOnce(async (state) => state.error("private details"))
+  Observer.current.intersect()
+  await tick()
+  expect(document.body.textContent).toContain("Retry")
+  expect(document.body.textContent).not.toContain("private details")
+})

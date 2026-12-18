@@ -15,7 +15,21 @@ export type LoadHandler = (state: LoaderState, signal: AbortSignal) => Promise<v
 export class LoaderState {
   #resetVersion = $state(0)
   isFirstLoad = $state(true)
-  status = $state<keyof typeof STATUS>(STATUS.READY)
+  #status = $state<keyof typeof STATUS>(STATUS.READY)
+  #cause = $state.raw<unknown>()
+
+  get status() {
+    return this.#status
+  }
+  set status(value: keyof typeof STATUS) {
+    this.#status = value
+    if (value !== STATUS.ERROR) this.#cause = undefined
+  }
+
+  /** The current failure, cleared when the loader leaves the error state. */
+  get cause() {
+    return this.#cause
+  }
 
   constructor({ initiallyLoaded = false } = {}) {
     this.isFirstLoad = !initiallyLoaded
@@ -40,7 +54,9 @@ export class LoaderState {
     const cancel = cancelOnReset.get(this)
     if (cancel) untrack(cancel)
   }
-  error = () => {
+  /** Pause loading and optionally provide a cause to the error snippet. */
+  error = (cause?: unknown) => {
+    this.#cause = cause
     this.status = STATUS.ERROR
   }
 }
@@ -108,7 +124,7 @@ export function createRequests(getState: () => LoaderState) {
     } catch (error) {
       if (!isCurrent()) return
       console.error(error)
-      state.error()
+      state.error(error)
     } finally {
       finish()
     }

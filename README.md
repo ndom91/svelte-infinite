@@ -244,7 +244,7 @@ The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes
 
 - **Success** — append or prepend the new items and let the promise resolve. The loader marks the page loaded automatically.
 - **End of list** — call `state.complete()`. If the first response contains the entire list, call `state.loaded()` before `state.complete()` to distinguish it from an empty result.
-- **Failure** — throw or call `state.error()` to pause loading until retry or reset.
+- **Failure** — throw or call `state.error(cause)` to pause loading until retry or reset. `state.cause` holds the original value until retry, reset or another status change. The default UI keeps the details private.
 - **Cancellation** — pass `signal` to `fetch`. Resetting, replacing the controller or unmounting aborts the signal. The loader ignores rejections from canceled requests. Check `signal.aborted` before updating items or calling controller methods after an `await`, including in a `catch` block. Requests share the same controller, so a late `state.error()` can affect a newer load.
 
 If you handle errors yourself, guard the write like this.
@@ -255,8 +255,8 @@ try {
   if (signal.aborted) return
   if (!page.length) return state.complete()
   users.push(...page)
-} catch {
-  if (!signal.aborted) state.error()
+} catch (cause) {
+  if (!signal.aborted) state.error(cause)
 }
 ```
 
@@ -314,12 +314,12 @@ By default, five successful automatic loads within two seconds trigger a three-s
 
 Create one controller per list with `new LoaderState()`. For preloaded rows, use `new LoaderState({ initiallyLoaded: true })`. An explicit controller supplies its own initial state.
 
-| Method       | Effect                                                                                                           |
-| ------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `loaded()`   | Mark a page as successful and return to `READY`. The pending callback must still settle before the next request. |
-| `complete()` | Stop fetching. Show `noResults` before the first successful page or `noData` after it.                           |
-| `error()`    | Enter `ERROR` and offer a retry.                                                                                 |
-| `reset()`    | Cancel pending work, clear the cooldown and load history, and start a fresh list.                                |
+| Method          | Effect                                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `loaded()`      | Mark a page as successful and return to `READY`. The pending callback must still settle before the next request. |
+| `complete()`    | Stop fetching. Show `noResults` before the first successful page or `noData` after it.                           |
+| `error(cause?)` | Enter `ERROR` and offer a retry. The optional cause can be any value.                                            |
+| `reset()`       | Cancel pending work, clear the cooldown and load history, and start a fresh list.                                |
 
 Read `status` for `READY`, `LOADING`, `COMPLETE` or `ERROR`. Use `isFirstLoad` to distinguish the first request from later pages. Calling `reset()` immediately aborts the pending request’s signal and increments the read-only `resetVersion`.
 
@@ -327,15 +327,15 @@ Read `status` for `READY`, `LOADING`, `COMPLETE` or `ERROR`. Use `isFirstLoad` t
 
 Use [Svelte snippets](https://svelte.dev/docs/svelte/snippet) to customize the controls and messages at the loading edge.
 
-| Snippet                      | When it appears                                                                                |
-| ---------------------------- | ---------------------------------------------------------------------------------------------- |
-| `children()`                 | Your list items. Omit for a standalone loader.                                                 |
-| `loading()`                  | While a request is loading. Replaces the spinner and text.                                     |
-| `loadButton(load, disabled)` | When ready in manual mode. Forward both arguments to your button.                              |
-| `error(retry, disabled)`     | After a failed request. Forward `disabled` to the retry control while paused or still pending. |
-| `noResults()`                | The list completed without any results.                                                        |
-| `noData()`                   | The list reached the end after displaying results.                                             |
-| `coolingOff()`               | During a pause triggered by loop protection.                                                   |
+| Snippet                         | When it appears                                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `children()`                    | Your list items. Omit for a standalone loader.                                                          |
+| `loading()`                     | While a request is loading. Replaces the spinner and text.                                              |
+| `loadButton(load, disabled)`    | When ready in manual mode. Forward both arguments to your button.                                       |
+| `error(retry, disabled, cause)` | After a failure. Forward `disabled` to the retry button. Narrow `cause` from `unknown` before using it. |
+| `noResults()`                   | The list completed without any results.                                                                 |
+| `noData()`                      | The list reached the end after displaying results.                                                      |
+| `coolingOff()`                  | During a pause triggered by loop protection.                                                            |
 
 ```svelte
 <InfiniteLoader {loaderState} triggerLoad={loadMore}>
@@ -348,7 +348,10 @@ Use [Svelte snippets](https://svelte.dev/docs/svelte/snippet) to customize the c
       <progress></progress>
     </label>
   {/snippet}
-  {#snippet error(retry, disabled)}
+  {#snippet error(retry, disabled, cause)}
+    <p role="alert">
+      {cause instanceof TypeError ? "Check your connection" : "Could not load users"}
+    </p>
     <button type="button" {disabled} onclick={retry}>Try again</button>
   {/snippet}
 </InfiniteLoader>
