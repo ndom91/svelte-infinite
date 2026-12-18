@@ -1,130 +1,115 @@
 <p align="center">
- <img align="center" src="https://raw.githubusercontent.com/ndom91/svelte-infinite/51683d459ae954a99e7c5c25817ed667678a0840/src/assets/SvelteLogo.svg" height="96" />
- <h1 align="center">
-  Svelte Infinite
- </h1>
+  <img src="https://raw.githubusercontent.com/ndom91/svelte-infinite/main/src/assets/SvelteLogo.svg" width="60" height="72" alt="Svelte" />
 </p>
 
-![](https://img.shields.io/badge/typescript-black?style=for-the-badge&logo=typescript&logoColor=white)
-![](https://img.shields.io/badge/only-svelte5?style=for-the-badge&logo=svelte&logoColor=white&label=svelte5&labelColor=black&color=black)
-[![](https://img.shields.io/npm/v/svelte-infinite?style=for-the-badge&labelColor=black&color=black)](https://npmjs.org/packages/svelte-infinite)
-[![](https://img.shields.io/npm/dm/svelte-infinite?style=for-the-badge&labelColor=black&color=black)](https://npmjs.org/packages/svelte-infinite)
-[![](https://img.shields.io/badge/demo-black?style=for-the-badge&logo=&logoColor=white&labelColor=black&color=black)](https://svelte-5-infinite.vercel.app)
+<h1 align="center">Svelte Infinite</h1>
 
-↔️ Load more items at any edge of a vertical or horizontal list<br>
-🔎 Fill short pages automatically with `IntersectionObserver`<br>
-🔄 Reset on filter changes with `resetKey`<br>
-⏰ Pause rapid requests with configurable loop detection<br>
-🔥 Use Svelte 5 snippets with a wrapped list or a standalone loader<br>
-🧑‍🔧 **Demo**: [svelte-5-infinite.vercel.app](https://svelte-5-infinite.vercel.app)
+<p align="center">
+  Infinite scrolling for Svelte 5. Load a feed, scroll back through chat history, or page through a row of cards.
+</p>
 
-> [!WARNING]
-> `v0.5.0` contains a breaking change. See [this PR](https://github.com/ndom91/svelte-infinite/pull/12) for more details including migration steps.
+<p align="center">
+  <a href="https://www.npmjs.com/package/svelte-infinite"><img src="https://img.shields.io/npm/v/svelte-infinite?color=ff3e00&amp;label=npm" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/svelte-infinite"><img src="https://img.shields.io/npm/dm/svelte-infinite?color=ff3e00" alt="Monthly npm downloads" /></a>
+  <a href="https://svelte.dev"><img src="https://img.shields.io/badge/Svelte-5.29%2B-ff3e00?logo=svelte&amp;logoColor=white" alt="Svelte 5.29 or newer in the 5.x series" /></a>
+  <a href="https://github.com/ndom91/svelte-infinite/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-ff3e00" alt="MIT license" /></a>
+</p>
 
-## 🏗️ Getting Started
+<p align="center">
+  <a href="https://svelte-5-infinite.vercel.app"><strong>Live demo</strong></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#examples">Examples</a> ·
+  <a href="#api">API</a> ·
+  <a href="#contributing">Contributing</a>
+</p>
 
-The library requires Svelte 5.29 or newer in the Svelte 5 series for [attachments](https://svelte.dev/docs/svelte/@attach). SvelteKit is optional.
+## Quick start
 
-```bash
+```sh
 npm install svelte-infinite
-# or
-pnpm add svelte-infinite
-# or
-yarn add svelte-infinite
 ```
 
-Each loader creates its own controller and passes it to `triggerLoad`. In this example, `/api/users` returns an array and an empty array signals the end of the list.
+You can also use `pnpm add svelte-infinite` or `yarn add svelte-infinite`.
+
+Svelte Infinite requires Svelte 5.29 or later in the 5.x series. It works with or without SvelteKit and adds no runtime dependencies.
+
+Wrap your list in `InfiniteLoader` and give it a function that fetches one page. Here, `/api/users?skip=20` returns the users after the first 20. An empty array signals the end of the list.
 
 ```svelte
 <script lang="ts">
-  import { InfiniteLoader, type LoaderState } from "svelte-infinite"
+  import { InfiniteLoader, LoaderState } from "svelte-infinite"
 
   type User = { id: number; name: string }
   const users = $state<User[]>([])
+  const loaderState = new LoaderState()
 
-  async function loadMore(loaderState: LoaderState, signal: AbortSignal) {
-    const response = await fetch(`/api/users?skip=${users.length}`, { signal })
-    if (signal.aborted) return
+  async function loadMore() {
+    const response = await fetch(`/api/users?skip=${users.length}`)
     if (!response.ok) return loaderState.error()
 
     const page: User[] = await response.json()
-    if (signal.aborted) return
     if (!page.length) return loaderState.complete()
 
     users.push(...page)
   }
 </script>
 
-<InfiniteLoader triggerLoad={loadMore}>
+<InfiniteLoader {loaderState} triggerLoad={loadMore}>
   {#each users as user (user.id)}
     <div>{user.name}</div>
   {/each}
 </InfiniteLoader>
 ```
 
-## 🍍 SvelteKit example
+The loader starts fetching **200px before the end** of the list. After each successful request, it checks again so short pages can fill the viewport. If a request fails, the built-in **Retry** button tries the same offset because `users.length` hasn't changed.
 
-Set `initiallyLoaded={items.length > 0}` when the list already contains rows on mount. An empty next page then shows “No more data” instead of “No results”. This flag doesn't stop fetching. If you already know the list is complete, supply a controller and call `complete()` before rendering.
+> **Using [v0.8.0](https://github.com/ndom91/svelte-infinite/tree/v0.8.0#readme)?** The quick start works with that release. The examples and API below follow `main`, which also supports private controllers, cancellation, horizontal scrolling, manual loading and automatic scroll-container detection.
 
-The [demo](https://github.com/ndom91/svelte-infinite/tree/main/src/routes) renders the first page on the server. Both `+page.server.ts` and `/api/data` return `{ items, totalCount }`. Using the number of displayed items as the offset lets a failed request retry the same page.
+## Examples
+
+[Chat history](#chat-history) · [Horizontal cards](#horizontal-cards) · [Load more button](#load-more-button) · [Standalone loader](#standalone-loader) · [Search and filters](#search-and-filters) · [SvelteKit and SSR](#sveltekit-and-ssr)
+
+### Chat history
+
+Use `direction="top"` and prepend older messages with `unshift`. A keyed `{#each}` lets the loader keep the same message in view, even when new messages arrive at the bottom during the request.
 
 ```svelte
 <script lang="ts">
-  import { resolve } from "$app/paths"
-  import { InfiniteLoader, LoaderState } from "svelte-infinite"
-  import type { PageData, PageProps } from "./$types"
+  import { InfiniteLoader, type LoaderState } from "svelte-infinite"
 
-  const { data }: PageProps = $props()
-  let allItems = $derived(data.items)
-  const loaderState = $derived.by(() => {
-    const state = new LoaderState({ initiallyLoaded: data.items.length > 0 })
-    if (data.items.length >= data.totalCount) state.complete()
-    return state
-  })
+  const messages = $state<{ id: number; body: string }[]>([])
 
-  async function loadMore(state: LoaderState, signal: AbortSignal) {
-    const response = await fetch(`${resolve("/api/data")}?skip=${allItems.length}`, { signal })
+  async function loadOlder(state: LoaderState, signal: AbortSignal) {
+    const before = messages[0]?.id ?? ""
+    const response = await fetch(`/api/messages?before=${before}`, { signal })
+    if (!response.ok) throw new Error("Could not load messages")
+
+    const older: typeof messages = await response.json()
     if (signal.aborted) return
-    if (!response.ok) return state.error()
+    if (!older.length) return state.complete()
 
-    const { items, totalCount }: PageData = await response.json()
-    if (signal.aborted) return
-    allItems = [...allItems, ...items]
-    if (!items.length || allItems.length >= totalCount) state.complete()
-    else state.loaded()
+    messages.unshift(...older)
   }
 </script>
 
-<InfiniteLoader {loaderState} triggerLoad={loadMore}>
-  {#each allItems as item (item.id)}
-    <p>{item.body}</p>
-  {/each}
-  {#snippet loading()}
-    Loading...
-  {/snippet}
-  {#snippet error(retry)}
-    <button type="button" onclick={retry}>Retry</button>
-  {/snippet}
-</InfiniteLoader>
+<div style="max-height: 60vh; overflow-y: auto">
+  <InfiniteLoader direction="top" triggerLoad={loadOlder}>
+    {#each messages as message (message.id)}
+      <p>{message.body}</p>
+    {/each}
+  </InfiniteLoader>
+</div>
 ```
 
-## ♾️ Usage
+The first request asks for the most recent page. Each page should arrive in chronological order. Here the loader creates its own [controller](#loaderstate) and passes it to `loadOlder`.
 
-`InfiniteLoader` observes a target after the list by default. When it enters the configured margin, the loader calls `triggerLoad`. After each successful load it checks the target again, so a short page can fill the viewport without another scroll. Call `complete()` when there is nothing left to fetch.
+### Horizontal cards
 
-A rejected promise or a call to `error()` pauses automatic loading until the user retries or you reset the controller.
-
-### Scroll containers
-
-The loader finds the closest ancestor with `auto` or `scroll` overflow on the loading axis (`overflow-y` for vertical lists, `overflow-x` for horizontal lists), even before the list is long enough to scroll. Otherwise it uses the viewport. It checks again whenever it starts observing. Set `intersectionOptions={{ root: container }}` to choose a specific ancestor or `intersectionOptions={{ root: null }}` to force the viewport.
-
-### Horizontal scrolling
-
-Use `direction="right"` to append cards or `direction="left"` to prepend them. Left loading preserves the visible card’s position, just like top loading. Give the outer container a constrained width and horizontal overflow. The built-in wrapper arranges its children in a row.
+Reuse the [quick start](#quick-start) script and replace the markup. With `direction="right"`, the wrapper arranges cards in a row. To prepend cards, use `direction="left"` and insert them at the start of the array.
 
 ```svelte
 <div style="overflow-x: auto">
-  <InfiniteLoader direction="right" triggerLoad={loadMore}>
+  <InfiniteLoader {loaderState} direction="right" triggerLoad={loadMore}>
     {#each users as user (user.id)}
       <article style="width: 14rem">{user.name}</article>
     {/each}
@@ -132,14 +117,12 @@ Use `direction="right"` to append cards or `direction="left"` to prepend them. L
 </div>
 ```
 
-In standalone mode, position the target yourself at the chosen edge. With `unstyled`, provide the horizontal layout and target dimensions in your own CSS.
+### Load more button
 
-### Manual loading
-
-Pass `manual` to show a “Load more” button. Each click requests one page, including the first. The same controller, retry and completion behavior apply. Manual requests bypass automatic loop detection. Omit the `loadButton` snippet to keep the default button.
+Add `manual` to request one page per click, including the first. Omit the `loadButton` snippet to use the built-in button.
 
 ```svelte
-<InfiniteLoader manual triggerLoad={loadMore}>
+<InfiniteLoader {loaderState} manual triggerLoad={loadMore}>
   {#each users as user (user.id)}
     <div>{user.name}</div>
   {/each}
@@ -149,65 +132,9 @@ Pass `manual` to show a “Load more” button. Each click requests one page, in
 </InfiniteLoader>
 ```
 
-### Loading indicator
-
-The default indicator pairs the text “Loading...” with a CSS spinner that inherits the text color. It stays still when the user requests reduced motion. Pass `unstyled` for plain text or replace the entire indicator with a `loading` snippet. For example, use the browser’s native progress indicator or a custom label.
-
-```svelte
-<InfiniteLoader triggerLoad={loadMore}>
-  {#snippet loading()}
-    <progress aria-label="Loading users"></progress>
-  {/snippet}
-</InfiniteLoader>
-```
-
-With an explicit controller, use this snippet inside the loader to distinguish the first request from later pages.
-
-```svelte
-{#snippet loading()}
-  {loaderState.isFirstLoad ? "Finding users…" : "Loading more users…"}
-{/snippet}
-```
-
-### Loading older items at the top
-
-Use `direction="top"` for a message history. Prepend the older messages before the promise resolves. The loader adjusts the same scroll container it observes.
-
-Use a keyed `{#each}` block with stable IDs. The loader keeps a visible item in place as Svelte inserts older rows, even if new messages arrive below it during the request. If no visible element survives the update, the loader falls back to the change in scroll height.
-
-This example expects each page in chronological order, starting with the most recent page. An empty page ends the history.
-
-```svelte
-<script lang="ts">
-  import { InfiniteLoader, LoaderState } from "svelte-infinite"
-
-  const loaderState = new LoaderState()
-  const messages = $state<{ id: number; body: string }[]>([])
-
-  async function loadOlder() {
-    const before = messages[0]?.id ?? ""
-    const response = await fetch(`/api/messages?before=${before}`)
-    if (!response.ok) return loaderState.error()
-
-    const older: typeof messages = await response.json()
-    if (!older.length) return loaderState.complete()
-    messages.unshift(...older)
-    loaderState.loaded()
-  }
-</script>
-
-<div style="max-height: 60vh; overflow-y: auto">
-  <InfiniteLoader {loaderState} triggerLoad={loadOlder} direction="top">
-    {#each messages as message (message.id)}
-      <p>{message.body}</p>
-    {/each}
-  </InfiniteLoader>
-</div>
-```
-
 ### Standalone loader
 
-Omit `children` to render just the target and its status UI. Named snippets such as `loading` and `error` still work. Place the loader after the list for bottom loading or before it with `direction="top"` for top loading. This variation on the getting started example keeps the target outside the `<ul>`.
+Keep your own list markup by placing the loader next to it. Without `children`, the component renders only the observed target and its status UI. Place it at the edge where you want to load more.
 
 ```svelte
 <ul>
@@ -215,24 +142,24 @@ Omit `children` to render just the target and its status UI. Named snippets such
     <li>{user.name}</li>
   {/each}
 </ul>
-<InfiniteLoader triggerLoad={loadMore} class="feed" />
+<InfiniteLoader {loaderState} triggerLoad={loadMore} class="feed" />
 ```
 
-### Resetting a filtered list
+### Search and filters
 
-Pass a query, filter or tab ID as `resetKey`. Changing the key resets the controller and rechecks the target. The initial key leaves server-rendered state intact. Clear your own items and pagination when changing filters.
+Pass the search term or a stable filter ID as `resetKey`. When it changes, the loader cancels the previous request, resets its controller and rechecks the target. Your component clears the results and any pagination cursor.
 
-Each request gets a fresh `AbortSignal`. The loader aborts it on reset, controller replacement or unmount and ignores the canceled request’s result or rejection. Pass the signal to `fetch`. If your callback also does work that cannot be canceled, check `signal.aborted` before writing results or calling controller methods. The controller's `resetVersion` also changes synchronously on a manual reset.
+<details>
+<summary>Show a searchable list with request cancellation</summary>
 
 ```svelte
 <script lang="ts">
-  import { InfiniteLoader, LoaderState } from "svelte-infinite"
+  import { InfiniteLoader, type LoaderState } from "svelte-infinite"
 
-  const loaderState = new LoaderState()
   let query = $state("")
   let results = $state<{ id: number; title: string }[]>([])
 
-  async function loadMore(state: LoaderState, signal: AbortSignal) {
+  async function search(state: LoaderState, signal: AbortSignal) {
     const params = new URLSearchParams({ query, skip: String(results.length) })
     const response = await fetch(`/api/search?${params}`, { signal })
     if (!response.ok) throw new Error("Search failed")
@@ -240,8 +167,8 @@ Each request gets a fresh `AbortSignal`. The loader aborts it on reset, controll
     const page: typeof results = await response.json()
     if (signal.aborted) return
     if (!page.length) return state.complete()
+
     results.push(...page)
-    state.loaded()
   }
 </script>
 
@@ -256,93 +183,183 @@ Each request gets a fresh `AbortSignal`. The loader aborts it on reset, controll
     }}
   />
 </label>
-<InfiniteLoader {loaderState} triggerLoad={loadMore} resetKey={query}>
+
+<InfiniteLoader resetKey={query} triggerLoad={search}>
   {#each results as result (result.id)}
     <p>{result.title}</p>
   {/each}
 </InfiniteLoader>
 ```
 
-### `loaderState` Controller
+</details>
 
-The `loaderState` controller has 4 methods on it. You should call these at the appropriate times to control the internal state of the `InfiniteLoader`.
+### SvelteKit and SSR
 
-- `loaderState.loaded()`
-  - Designed to be called after a successful fetch. Will set the internal state back to `READY` so another fetch can be attempted.
-- `loaderState.error()`
-  - Designed to be called after a failed fetch or any other error. This will cause the `InfiniteLoader` to render a "Retry" button by default, or the `error` snippet.
-- `loaderState.complete()`
-  - Designed to be called when you've reached the end of your list and there are no more items to fetch. This will render "No results" (or `noResults`) if no page has loaded yet; otherwise it renders "No more data" (or `noData`).
-- `loaderState.reset()`
-  - Restores the initial state, clears the cooldown and load history, and rechecks the target. Each reset increments the read-only `loaderState.resetVersion`.
+If the server rendered the first page, pass `initiallyLoaded={items.length > 0}`. An empty next page then shows “No more data” when rows are already visible. If the server also knows the list is complete, call `complete()` on an explicit controller before rendering to avoid an extra request.
 
-### `InfiniteLoader` Props
+<details>
+<summary>Show the SvelteKit page with a server-rendered first page</summary>
 
-- `loaderState: LoaderState` - optional
-  - Each loader creates a private controller by default. Pass your own `new LoaderState()` to control a list from outside the callback. Use one controller per list.
-- `initiallyLoaded: boolean = false` - optional
-  - Seeds the private controller once. For an explicit controller use `new LoaderState({ initiallyLoaded: true })`. A reset always starts a fresh list.
-- `triggerLoad: (state: LoaderState, signal: AbortSignal) => Promise<void>` - **required**
-  - Receives the active controller and cancellation signal. Resolving the promise marks the page loaded unless you call `complete()` or `error()`. Existing callbacks that take no arguments still work.
-- `direction: "top" | "bottom" | "left" | "right" = "bottom"` - optional
-  - Places the target before the items for top or left loading and after them for bottom or right loading.
-- `disabled: boolean = false` - optional
-  - Pauses observation and blocks manual loads and retries. A request already running can finish. Re-enabling rechecks the target in automatic mode if the controller is ready. Use `reset()` to cancel and start a fresh list.
-- `manual: boolean = false` - optional
-  - Shows a button while ready and skips the intersection observer.
-- `resetKey: unknown` - optional
-  - Calls `loaderState.reset()` when the key changes according to `Object.is`. Use a stable value such as a search string or tab ID.
-- `intersectionOptions` ([`IntersectionObserverInit`](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options)) - optional
-  - The default `rootMargin` adds 200px at the chosen edge and zero at the other three edges. An explicit margin takes precedence. Set `rootMargin: "0px"` to wait until the target is visible.
-  - Omit `root` to detect the nearest scroll container. An explicit element or `null` overrides detection.
-- `loopTimeout: number = 3000` - optional
-  - Length of the cool down period (in milliseconds).
-- `loopDetectionTimeout: number = 2000` - optional
-  - The time in milliseconds in which the `loopMaxCalls` count must be hit in order to trigger a cool down period.
-- `loopMaxCalls: number = 5` - optional
-  - The number of successful loads within the rolling `loopDetectionTimeout` window that triggers a pause. The loader checks the target again after `loopTimeout`.
-- `unstyled: boolean = false` - optional
-  - Disables the built-in styles for this loader while keeping its class names, snippets, and scroll behavior. You can style the target with `.infinite-intersection-target` in your own CSS.
-- `class: string` - optional
-  - Adds classes to the outer `.infinite-loader-wrapper` or directly to the `.infinite-intersection-target` in standalone mode. Works with `unstyled`.
+The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes/+page.server.ts) and its [pagination endpoint](https://github.com/ndom91/svelte-infinite/blob/main/src/routes/api/data/+server.ts) both return `{ items, totalCount }`. This page creates a new controller when navigation replaces the server data.
 
-### `InfiniteLoader` Snippets
+```svelte
+<script lang="ts">
+  import { resolve } from "$app/paths"
+  import { InfiniteLoader, LoaderState } from "svelte-infinite"
+  import type { PageData, PageProps } from "./$types"
 
-Snippets [replace slots](https://svelte.dev/docs/svelte/snippet#Snippets-and-slots) in Svelte 5. The following snippets customize the content shown at the loading edge of the list.
+  const { data }: PageProps = $props()
+  let items = $derived(data.items)
+  const loaderState = $derived.by(() => {
+    const state = new LoaderState({ initiallyLoaded: data.items.length > 0 })
+    if (data.items.length >= data.totalCount) state.complete()
+    return state
+  })
 
-- `loadButton(load, disabled)`
-  - Replaces the button in manual mode. Pass `load` to `onclick` and forward `disabled` to the button.
-- `loading`
-  - Replaces the built-in spinner and text while waiting for `triggerLoad`.
-- `noResults`
-  - Shown when you call `complete()` before the first successful load.
-- `noData`
-  - Shown when you call `complete()` after at least one successful load.
-- `coolingOff`
-  - Shown when the loader has not completed and a loop has been detected. It disappears when the `loopTimeout` cooling-off period expires.
-- `error`
-  - Shown when `triggerLoad` rejects or you call `loaderState.error()`. The snippet receives a retry callback you can pass to a button’s `onclick` handler.
+  async function loadMore(state: LoaderState, signal: AbortSignal) {
+    const response = await fetch(`${resolve("/api/data")}?skip=${items.length}`, { signal })
+    if (!response.ok) throw new Error("Could not load the next page")
 
-## 📦 Contributing
+    const page: PageData = await response.json()
+    if (signal.aborted) return
+    items = [...items, ...page.items]
+    if (page.items.length) state.loaded()
+    if (!page.items.length || items.length >= page.totalCount) state.complete()
+  }
+</script>
 
-Use Node.js 24.15+ (24.x) or 26+ and the pnpm version pinned in `package.json` for development.
+<InfiniteLoader {loaderState} triggerLoad={loadMore}>
+  {#each items as item (item.id)}
+    <p>{item.body}</p>
+  {/each}
+</InfiniteLoader>
+```
 
-```bash
+</details>
+
+## API
+
+### InfiniteLoader
+
+`triggerLoad` is the only required prop on `main`. Its signature is `(state: LoaderState, signal: AbortSignal) => Promise<void>`. Your callback can take both arguments, just the controller, or no arguments.
+
+- **Success** — append or prepend the new items and let the promise resolve. The loader marks the page loaded automatically.
+- **End of list** — call `state.complete()`. If the first response contains the entire list, call `state.loaded()` before `state.complete()` to distinguish it from an empty result.
+- **Failure** — throw or call `state.error()` to pause loading until retry or reset.
+- **Cancellation** — pass `signal` to `fetch`. Resetting, replacing the controller or unmounting aborts the signal. Check `signal.aborted` before applying results from work that can't be canceled.
+
+### Props
+
+| Prop                  | Default                    | Behavior                                                                                                                                        |
+| --------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `triggerLoad`         | Required                   | Fetch one page. Only one request runs at a time for the current controller version.                                                             |
+| `direction`           | `"bottom"`                 | Append at `"bottom"` or `"right"`. Prepend at `"top"` or `"left"`.                                                                              |
+| `loaderState`         | Private instance           | Pass a [LoaderState](#loaderstate) to control the list from outside the callback.                                                               |
+| `initiallyLoaded`     | `false`                    | Mark the private controller as having existing results on mount.                                                                                |
+| `resetKey`            | `undefined`                | Reset when the value changes according to `Object.is`. The initial value preserves server data.                                                 |
+| `disabled`            | `false`                    | Pause observation and block clicks and retries. A pending request can finish.                                                                   |
+| `manual`              | `false`                    | Show a button and skip observation and automatic loop detection.                                                                                |
+| `intersectionOptions` | [Auto](#scroll-containers) | Override any [IntersectionObserver option](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options). |
+| `class`               | None                       | Add classes to the wrapper, or to the target in standalone mode.                                                                                |
+| `unstyled`            | `false`                    | Disable built-in styles and the spinner. Retain class names, snippets and behavior.                                                             |
+
+### Scroll containers
+
+The loader finds the nearest ancestor with `auto` or `scroll` overflow on the loading axis, even before the list fills it. Otherwise it uses the viewport. The default `rootMargin` extends the loading edge by 200px and leaves the other three edges at zero.
+
+| To do this                       | Pass this prop                                              |
+| -------------------------------- | ----------------------------------------------------------- |
+| Observe a specific container     | `intersectionOptions={{ root: container }}`                 |
+| Force the viewport               | `intersectionOptions={{ root: null }}`                      |
+| Wait until the target is visible | `intersectionOptions={{ rootMargin: "0px" }}`               |
+| Fetch 500px before the bottom    | `intersectionOptions={{ rootMargin: "0px 0px 500px 0px" }}` |
+
+For top and left loads, the loader tracks a visible keyed item and compensates for movement the browser hasn't already handled. If the item disappears, it falls back to the change in scroll height or width.
+
+### Loop protection
+
+By default, five successful automatic loads within two seconds trigger a three-second pause. The loader then checks the target again. This protects against an endpoint that keeps returning empty pages without a call to `complete()`.
+
+| Prop                   | Default | Purpose                                    |
+| ---------------------- | ------: | ------------------------------------------ |
+| `loopMaxCalls`         |     `5` | Successful loads needed to trigger a pause |
+| `loopDetectionTimeout` |  `2000` | Rolling time window in milliseconds        |
+| `loopTimeout`          |  `3000` | Pause duration in milliseconds             |
+
+### LoaderState
+
+Create one controller per list with `new LoaderState()`. For preloaded rows, use `new LoaderState({ initiallyLoaded: true })`. An explicit controller supplies its own initial state.
+
+| Method       | Effect                                                                                                           |
+| ------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `loaded()`   | Mark a page as successful and return to `READY`. The pending callback must still settle before the next request. |
+| `complete()` | Stop fetching. Show `noResults` before the first successful page or `noData` after it.                           |
+| `error()`    | Enter `ERROR` and offer a retry.                                                                                 |
+| `reset()`    | Cancel pending work, clear the cooldown and load history, and start a fresh list.                                |
+
+Read `status` for `READY`, `LOADING`, `COMPLETE` or `ERROR`. Use `isFirstLoad` to distinguish the first request from later pages. The read-only `resetVersion` increments synchronously on each reset.
+
+### Snippets and styling
+
+Use [Svelte snippets](https://svelte.dev/docs/svelte/snippet) to customize the controls and messages at the loading edge.
+
+| Snippet                      | When it appears                                                   |
+| ---------------------------- | ----------------------------------------------------------------- |
+| `children()`                 | Your list items. Omit for a standalone loader.                    |
+| `loading()`                  | While a request is loading. Replaces the spinner and text.        |
+| `loadButton(load, disabled)` | When ready in manual mode. Forward both arguments to your button. |
+| `error(retry)`               | After a failed request. Call `retry()` to try again.              |
+| `noResults()`                | The list completed without any results.                           |
+| `noData()`                   | The list reached the end after displaying results.                |
+| `coolingOff()`               | During a pause triggered by loop protection.                      |
+
+```svelte
+<InfiniteLoader {loaderState} triggerLoad={loadMore}>
+  {#each users as user (user.id)}
+    <div>{user.name}</div>
+  {/each}
+  {#snippet loading()}
+    <label>
+      {loaderState.isFirstLoad ? "Finding users" : "Loading more users"}
+      <progress></progress>
+    </label>
+  {/snippet}
+  {#snippet error(retry)}
+    <button type="button" onclick={retry}>Try again</button>
+  {/snippet}
+</InfiniteLoader>
+```
+
+The default spinner inherits the text color and respects reduced motion. With `unstyled`, style `.infinite-loader-wrapper` and `.infinite-intersection-target` yourself. For horizontal lists, provide a row layout and give the target a measurable width.
+
+## Contributing
+
+Use Node.js 24.15+ within 24.x or Node.js 26+ and the pnpm version pinned in [package.json](https://github.com/ndom91/svelte-infinite/blob/main/package.json).
+
+```sh
 pnpm install --frozen-lockfile
-pnpm check
+pnpm dev
+```
+
+The [demo](https://github.com/ndom91/svelte-infinite/tree/main/src/routes) delays each API request by one second and intentionally fails 10% of requests so you can test retries.
+
+Before opening a pull request, run the project checks.
+
+```sh
 pnpm lint
+pnpm check
 pnpm test run
 pnpm build
 ```
 
-`pnpm dev` starts the demo. The demo API delays requests by one second and intentionally fails 10% of them so you can test retries.
-
-- Initially inspired by [jonasgeiler/svelte-infinite-loading](https://github.com/jonasgeiler/svelte-infinite-loading)
-- Open to contributions, issues, and feedback 🙏
+[Report a bug](https://github.com/ndom91/svelte-infinite/issues/new) · [Browse issues](https://github.com/ndom91/svelte-infinite/issues) · [Migration guide for v0.5.0](https://github.com/ndom91/svelte-infinite/pull/12)
 
 ### Publishing to npm
 
-[Publish to npm and GitHub](.github/workflows/publish.yml) runs on new stable tags such as `v1.2.3`. Prerelease tags and updates to existing tags do not publish.
+<details>
+<summary>Maintainer setup, release steps and retries</summary>
+
+[Publish to npm and GitHub](https://github.com/ndom91/svelte-infinite/blob/main/.github/workflows/publish.yml) runs on new stable tags such as `v1.2.3`. Prerelease tags and updates to existing tags do not publish.
 
 1. `build` checks that the commit is on `main` and the tag matches the package version. It runs lint, type checks, tests and a production build, then packs the library.
 2. `publish` publishes that tarball with [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and provenance.
@@ -367,6 +384,10 @@ git push origin "refs/tags/v$version"
 
 If a tag already exists, choose a new unused version. Never move a published tag.
 
-## 📝 License
+</details>
 
-MIT
+## License
+
+[MIT](https://github.com/ndom91/svelte-infinite/blob/main/LICENSE) © Nico Domino
+
+Inspired by [Jonas Geiler’s svelte-infinite-loading](https://github.com/jonasgeiler/svelte-infinite-loading).
