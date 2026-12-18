@@ -239,3 +239,26 @@ it.each([true, false])(
     }
   }
 )
+
+it("isolates pending requests across controllers with the same reset version", async () => {
+  const { loaderState: old, props, triggerLoad } = renderLoader({ manual: true })
+  const next = new LoaderState()
+  const stale = Promise.withResolvers<void>()
+  const fresh = Promise.withResolvers<void>()
+  triggerLoad.mockReturnValueOnce(stale.promise).mockReturnValueOnce(fresh.promise)
+  const first = old.load()
+  props.loaderState = next
+  expect(old.isPending).toBe(false)
+  flushSync()
+  expect(triggerLoad.mock.calls[0][1].aborted).toBe(true)
+  expect(next.canLoad).toBe(true)
+  const second = next.load()
+  stale.reject(new Error("stale"))
+  await first
+  expect(next.isPending).toBe(true)
+  expect(next.isLoading).toBe(true)
+  fresh.resolve()
+  await second
+  expect(next.canLoad).toBe(true)
+  expect(old.canLoad).toBe(false)
+})

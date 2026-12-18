@@ -1,18 +1,21 @@
 import { onDestroy, untrack } from "svelte"
 
-type ActiveRequest = { cancel: () => void; loading: boolean }
+type ActiveRequest = {
+  owner: LoaderState
+  cancel: () => void
+  loading: boolean
+}
 
 type Controls = {
   getState: () => LoaderState
   attemptLoad: () => Promise<void>
   canAttemptLoad: () => boolean
-  pending: () => boolean
   coolingOff: () => boolean
 }
 
 // These functions have private field access without adding to LoaderState's public API.
 let attachControls: (state: LoaderState, controls: Controls) => () => void
-let beginRequest: (state: LoaderState, request: ActiveRequest) => () => void
+let beginRequest: (request: ActiveRequest) => () => void
 
 export function connectLoader(controls: Controls) {
   $effect(() => attachControls(controls.getState(), controls))
@@ -59,6 +62,7 @@ export class LoaderState {
   #cause = $state.raw<unknown>()
 
   #mounted = $state.raw<Controls>()
+  #pending = $state(false)
   #request?: ActiveRequest
 
   static {
@@ -69,12 +73,15 @@ export class LoaderState {
       }
     }
 
-    beginRequest = (state, request) => {
+    beginRequest = (request) => {
+      const state = request.owner
+      state.#pending = true
       state.#request = request
       state.#setStatus(STATUS.LOADING)
       return () => {
         if (state.#request !== request) return
         state.#request = undefined
+        state.#pending = false
         if (request.loading) state.#setStatus(STATUS.READY)
       }
     }
@@ -110,7 +117,7 @@ export class LoaderState {
 
   /** True until the active request finishes, even after an early loaded() or error(). */
   get isPending() {
-    return this.#controls?.pending() ?? false
+    return this.#pending && !!this.#controls
   }
 
   /** True during an automatic loop protection pause. */
@@ -207,20 +214,17 @@ export class LoaderState {
 // a callback has settled, since it can call loaded() before its last await.
 export function createRequests(getState: () => LoaderState) {
   // Keep the live cancellation handle outside Svelte's teardown snapshot.
-  let cancelActive: (() => void) | undefined
-  let owner = $state.raw<LoaderState>()
+  let active: ActiveRequest | undefined
   let destroyed = false
 
   $effect.pre(() => {
     const state = getState()
-    untrack(() => {
-      if (owner !== state) cancelActive?.()
-    })
+    if (active && active.owner !== state) untrack(active.cancel)
   })
 
   onDestroy(() => {
     destroyed = true
-    cancelActive?.()
+    active?.cancel()
   })
 
   async function run(
@@ -230,19 +234,17 @@ export function createRequests(getState: () => LoaderState) {
   ) {
     const state = getState()
     const version = state.resetVersion
-    cancelActive?.()
+    active?.cancel()
     const controller = new AbortController()
-    const request = { cancel, loading: true }
-    cancelActive = cancel
-    owner = state
-    const release = beginRequest(state, request)
+    const request = { owner: state, cancel, loading: true }
+    active = request
+    const release = beginRequest(request)
     const isCurrent = () =>
-      cancelActive === cancel && getState() === state && state.resetVersion === version
+      active === request && getState() === state && state.resetVersion === version
 
     function finish() {
-      if (cancelActive !== cancel) return
-      cancelActive = undefined
-      owner = undefined
+      if (active !== request) return
+      active = undefined
       release()
       cleanup?.()
     }
@@ -272,7 +274,7 @@ export function createRequests(getState: () => LoaderState) {
 
   return {
     get busy() {
-      return destroyed || owner === getState()
+      return destroyed || getState().isPending
     },
     run
   }

@@ -1,3 +1,4 @@
+import { LoaderState } from "./index.js"
 import { expect, it, vi } from "vitest"
 import { flushSync, tick } from "svelte"
 import { Observer } from "../test/observer"
@@ -200,4 +201,19 @@ it("offers retry when an error is reported during a cooldown", async () => {
   document.querySelector<HTMLButtonElement>(".infinite-error__btn")!.click()
   await tick()
   expect(triggerLoad).toHaveBeenCalledTimes(2)
+})
+
+it("disposes the previous controller's cooldown even with the same reset version", async () => {
+  vi.useFakeTimers()
+  const { loaderState: old, props } = renderLoader({ loopProtection: { maxCalls: 1 } })
+  await old.load()
+  expect(old.isCoolingOff).toBe(true)
+  const next = new LoaderState()
+  props.loaderState = next
+  flushSync()
+  expect(vi.getTimerCount()).toBe(0)
+  expect(old.isCoolingOff).toBe(false)
+  expect(next.canLoad).toBe(true)
+  await next.load()
+  expect(next.isCoolingOff).toBe(true)
 })

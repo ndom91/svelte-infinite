@@ -62,7 +62,6 @@
     getState: () => loaderState,
     attemptLoad,
     canAttemptLoad,
-    pending: () => requests.busy,
     coolingOff: () => loop?.coolingOff ?? false
   })
 
