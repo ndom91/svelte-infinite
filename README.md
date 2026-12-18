@@ -61,7 +61,7 @@ Wrap your list in `InfiniteLoader` and give it a function that fetches one page.
 
 The loader starts fetching **200px before the end** of the list. After each successful request, it checks again so short pages can fill the viewport. If a request fails, the built-in **Retry** button tries the same offset because `users.length` hasn't changed.
 
-> **Using [v0.8.0](https://github.com/ndom91/svelte-infinite/tree/v0.8.0#readme)?** The quick start works with that release. The examples and API below follow `main`, which also supports private controllers, cancellation, horizontal scrolling, manual loading and automatic scroll-container detection.
+> The examples below use features introduced in v0.9.0. For earlier projects, see the [v0.8.0 documentation](https://github.com/ndom91/svelte-infinite/tree/v0.8.0#readme).
 
 ## Examples
 
@@ -239,7 +239,7 @@ The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes
 
 ### InfiniteLoader
 
-`triggerLoad` is the only required prop on `main`. Its signature is `(state: LoaderState, signal: AbortSignal) => Promise<void>`. Your callback can take both arguments, just the controller, or no arguments.
+`triggerLoad` is the only required prop. Its signature is `(state: LoaderState, signal: AbortSignal) => Promise<void>`. Your callback can take both arguments, just the controller, or no arguments.
 
 - **Success** — append or prepend the new items and let the promise resolve. The loader marks the page loaded automatically.
 - **End of list** — call `state.complete()`. If the first response contains the entire list, call `state.loaded()` before `state.complete()` to distinguish it from an empty result.
@@ -295,7 +295,7 @@ Create one controller per list with `new LoaderState()`. For preloaded rows, use
 | `error()`    | Enter `ERROR` and offer a retry.                                                                                 |
 | `reset()`    | Cancel pending work, clear the cooldown and load history, and start a fresh list.                                |
 
-Read `status` for `READY`, `LOADING`, `COMPLETE` or `ERROR`. Use `isFirstLoad` to distinguish the first request from later pages. The read-only `resetVersion` increments synchronously on each reset.
+Read `status` for `READY`, `LOADING`, `COMPLETE` or `ERROR`. Use `isFirstLoad` to distinguish the first request from later pages. Calling `reset()` immediately aborts the pending request’s signal and increments the read-only `resetVersion`.
 
 ### Snippets and styling
 
