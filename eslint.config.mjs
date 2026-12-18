@@ -1,70 +1,27 @@
-import prettier from "eslint-config-prettier"
+import { defineConfig, globalIgnores } from "eslint/config"
 import js from "@eslint/js"
+import prettier from "eslint-config-prettier"
 import svelte from "eslint-plugin-svelte"
 import globals from "globals"
 import ts from "typescript-eslint"
-import typescriptEslint from "@typescript-eslint/eslint-plugin"
-import svelteParser from "svelte-eslint-parser"
 
-export default ts.config(
+export default defineConfig(
+  globalIgnores(["build/", "dist/", ".svelte-kit/", "package/"]),
   js.configs.recommended,
-  ...ts.configs.recommended,
-  ...svelte.configs["flat/recommended"],
+  ts.configs.recommended,
+  svelte.configs.recommended,
   prettier,
-  ...svelte.configs["flat/prettier"],
+  svelte.configs.prettier,
   {
-    ignores: [
-      "**/.DS_Store",
-      "**/node_modules",
-      "build",
-      "dist",
-      ".svelte-kit",
-      "package",
-      "**/.env",
-      "**/.env.*",
-      "!**/.env.example",
-      "**/pnpm-lock.yaml",
-      "**/package-lock.json",
-      "**/yarn.lock"
-    ]
-  },
-  {
-    plugins: {
-      "@typescript-eslint": typescriptEslint
-    },
-
     languageOptions: {
-      globals: {
-        ...globals.browser,
-        ...globals.node
-      },
-
-      parser: ts.parser,
-      ecmaVersion: 2020,
-      sourceType: "module",
-
-      parserOptions: {
-        extraFileExtensions: [".svelte"]
-      }
+      globals: { ...globals.browser, ...globals.node }
     }
   },
   {
-    files: ["**/*.{ts,svelte}"],
-    rules: {
-      "no-undef": "off"
-    }
-  },
-  {
-    files: ["**/*.svelte"],
-
+    files: ["**/*.svelte", "**/*.svelte.ts"],
+    rules: { "no-undef": "off" },
     languageOptions: {
-      parser: svelteParser,
-      ecmaVersion: 5,
-      sourceType: "script",
-
-      parserOptions: {
-        parser: "@typescript-eslint/parser"
-      }
+      parserOptions: { parser: ts.parser, extraFileExtensions: [".svelte"] }
     }
   }
 )

@@ -8,7 +8,6 @@
 ![](https://img.shields.io/badge/typescript-black?style=for-the-badge&logo=typescript&logoColor=white)
 ![](https://img.shields.io/badge/only-svelte5?style=for-the-badge&logo=svelte&logoColor=white&label=svelte5&labelColor=black&color=black)
 [![](https://img.shields.io/npm/v/svelte-infinite?style=for-the-badge&labelColor=black&color=black)](https://npmjs.org/packages/svelte-infinite)
-[![](https://img.shields.io/badge/13kb-size?style=for-the-badge&label=size&labelColor=black&color=black)](https://npmjs.org/packages/svelte-infinite)
 [![](https://img.shields.io/npm/dm/svelte-infinite?style=for-the-badge&labelColor=black&color=black)](https://npmjs.org/packages/svelte-infinite)
 [![](https://img.shields.io/badge/demo-black?style=for-the-badge&logo=&logoColor=white&labelColor=black&color=black)](https://svelte-5-infinite.vercel.app)
 
@@ -24,137 +23,95 @@
 
 ## 🏗️ Getting Started
 
-1. Install `svelte-infinite`
+The library requires Svelte 5.29 or newer in the Svelte 5 series for [attachments](https://svelte.dev/docs/svelte/@attach). SvelteKit is optional.
 
 ```bash
 npm install svelte-infinite
-pnpm install svelte-infinite
+# or
+pnpm add svelte-infinite
+# or
 yarn add svelte-infinite
 ```
 
-2. Import both `InfiniteLoader` and `LoaderState` from `svelte-infinite`
+Create one `LoaderState` per list. In this example, `/api/users` returns an array and an empty array signals the end of the list.
 
 ```svelte
 <script lang="ts">
   import { InfiniteLoader, LoaderState } from "svelte-infinite"
 
+  type User = { id: number; name: string }
   const loaderState = new LoaderState()
-  const allItems = $state([])
+  const users = $state<User[]>([])
 
-  const loadMore = async () => {
-    const res = await fetch("...")
-    const data = await res.json()
-    allItems.push(...data)
+  async function loadMore() {
+    const response = await fetch(`/api/users?skip=${users.length}`)
+    if (!response.ok) return loaderState.error()
+
+    const page: User[] = await response.json()
+    if (!page.length) return loaderState.complete()
+
+    users.push(...page)
     loaderState.loaded()
   }
 </script>
 
 <InfiniteLoader {loaderState} triggerLoad={loadMore}>
-  {#each allItems as user (user.id)}
+  {#each users as user (user.id)}
     <div>{user.name}</div>
   {/each}
 </InfiniteLoader>
 ```
 
-## 🍍 Example
+## 🍍 SvelteKit example
 
-This is a more realistic example use-case which includes a paginated data endpoint that your `triggerLoad` function should hit every time it's called to load more data. It also includes the use of some of the optional snippets to render custom markup inside the loader component.
+The [demo](https://github.com/ndom91/svelte-infinite/tree/main/src/routes) renders the first page on the server. Both `+page.server.ts` and `/api/data` return `{ items, totalCount }`. Using the number of displayed items as the offset lets a failed request retry the same page.
 
 ```svelte
 <script lang="ts">
-  // +page.svelte
+  import { resolve } from "$app/paths"
   import { InfiniteLoader, LoaderState } from "svelte-infinite"
-  import UserCard from "$components/UserCard.svelte"
+  import type { PageData, PageProps } from "./$types"
 
-  const loaderState = new LoaderState()
-  const LOAD_LIMIT = 20
-  // Assume `$page.data.items` is the `+page.server.ts` server-side loaded
-  // and rendered initial 20 items of the list
-  const allItems = $state<{ id: number; body: string }[]>($page.data.items)
-  let pageNumber = $state(1)
+  const { data }: PageProps = $props()
+  let allItems = $derived(data.items)
+  const loaderState = $derived.by(() => {
+    const state = new LoaderState()
+    if (data.items.length) state.loaded()
+    if (data.items.length >= data.totalCount) state.complete()
+    return state
+  })
 
-  // 1. This `loadMore` function is what we'll pass the InfiniteLoader component
-  // to its `triggerLoad` prop.
-  const loadMore = async () => {
-    try {
-      pageNumber += 1
-      const limit = String(LOAD_LIMIT)
-      const skip = String(LOAD_LIMIT * (pageNumber - 1))
+  async function loadMore() {
+    const state = loaderState
+    const response = await fetch(`${resolve("/api/data")}?skip=${allItems.length}`)
+    if (!response.ok) return state.error()
 
-      // If there are less results on the first page (page.server loaded data)
-      // than the limit, don't keep trying to fetch more. We're done.
-      if (allItems.length < LOAD_LIMIT) {
-        loaderState.complete() // <--- using loaderState
-        return
-      }
-
-      const searchParams = new URLSearchParams({ limit, skip })
-
-      // Fetch an endpoint that supports server-side pagination
-      const dataResponse = await fetch(`/api/data?${searchParams}`)
-
-      // Ideally, like most paginated endpoints, this should return the data
-      // you've requested for your page, as well as the total amount of data
-      // available to page through
-
-      if (!dataResponse.ok) {
-        loaderState.error() // <--- using loaderState
-
-        // On errors, set the pageNumber back so we can retry
-        // that page's data on the next 'loadMore' attempt
-        pageNumber -= 1
-        return
-      }
-      const data = await dataResponse.json()
-
-      // If we've successfully received data, push it to the reactive state variable
-      if (data.items.length) {
-        allItems.push(...data.items)
-      }
-
-      // If there are more (or equal) number of items loaded as are totally available
-      // from the API, don't keep trying to fetch more. We're done.
-      if (allItems.length >= data.totalCount) {
-        loaderState.complete() // <--- using loaderState
-      } else {
-        loaderState.loaded() // <--- using loaderState
-      }
-    } catch (error) {
-      console.error(error)
-      loaderState.error() // <--- using loaderState
-      pageNumber -= 1
-    }
+    const { items, totalCount }: PageData = await response.json()
+    if (state !== loaderState) return
+    allItems = [...allItems, ...items]
+    if (!items.length || allItems.length >= totalCount) state.complete()
+    else state.loaded()
   }
 </script>
 
-<main class="container">
-  <!-- 2. Here you wrap your items with the InfiniteLoader component -->
-  <InfiniteLoader {loaderState} triggerLoad={loadMore}>
-    {#each allItems as user (user.id)}
-      <UserCard {user} />
-    {/each}
-
-    <!-- 3. There are a few optional snippets for customizing what is shown at the bottom
-           of the scroller in various states, see the 'Snippets' section for more details -->
-    {#snippet loading()}
-      Loading...
-    {/snippet}
-    {#snippet error(load)}
-      <div>Error fetching data</div>
-      <button onclick={load}>Retry</button>
-    {/snippet}
-  </InfiniteLoader>
-</main>
+<InfiniteLoader {loaderState} triggerLoad={loadMore}>
+  {#each allItems as item (item.id)}
+    <p>{item.body}</p>
+  {/each}
+  {#snippet loading()}
+    Loading...
+  {/snippet}
+  {#snippet error(retry)}
+    <button type="button" onclick={retry}>Retry</button>
+  {/snippet}
+</InfiniteLoader>
 ```
 
 ## ♾️ Usage
 
-This package consists of two parts, first the `InfiniteLoader` component which is a wrapper around your items. It will trigger whichever async function you've passed to the `triggerLoad` prop when the user scrolls to the bottom of the list.
+`InfiniteLoader` observes a target after the list. When it enters the configured margin, the loader calls `triggerLoad`. After each successful load it checks the target again, so a short page can fill the viewport without another scroll. Call `complete()` when there is nothing left to fetch.
 
-Second, there is also a `LoaderState` class which you should use to interact with the internal state of the loader. For example, if your `fetch` call errored, or you've reached the maximum number of items, etc. you can communicate that to the loader. The most basic usage example can be seen in the 'Getting Started' section above. A more complex example can be seen in the 'Example' section, and of course the application in `/src/routes/+page.svelte` in this repository also has a "real world" usage example.
-
-> [!WARNING]
-> As of `0.5.0` the `LoaderState` import is not an instance of the class, but the class itself. Meaning you'll need to instantiate it yourself with `new LoaderState()` per component instance. This gives the user more flexibility when trying to use multiple `svelte-infinite` instances per page, as well as resetting the state.
+A rejected promise or a call to `error()` pauses automatic loading until the user retries or you reset the controller.
 
 ### `loaderState` Controller
 
@@ -171,8 +128,8 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
 
 ### `InfiniteLoader` Props
 
-- `loaderState: LoaderState`
-  - An instance of the `LoaderState` class.
+- `loaderState: LoaderState` - **required**
+  - A separate instance of the `LoaderState` class for each list.
 - `triggerLoad: () => Promise<void>` - **required**
   - The async function to call when we should attempt to load more data to show.
 - `intersectionOptions: `[`IntersectionObserverInit`](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options)` = { rootMargin: "0px 0px 200px 0px" }` - optional
@@ -183,24 +140,36 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
 - `loopDetectionTimeout: number = 2000` - optional
   - The time in milliseconds in which the `loopMaxCalls` count must be hit in order to trigger a cool down period.
 - `loopMaxCalls: number = 5` - optional
-  - The limit of `triggerLoad` executions which will trigger a cool down period, if reached within the `loopDetectionTimeout`.
+  - The number of successful loads within the rolling `loopDetectionTimeout` window that triggers a pause. The loader checks the target again after `loopTimeout`.
 
 ### `InfiniteLoader` Snippets
 
-Snippets [replace slots](https://svelte-5-preview.vercel.app/docs/snippets#snippets-and-slots) in Svelte 5, and as such are used here to customize the content shown at the bottom of the scroller in various states. The `InfiniteLoader` component has 5 snippet "slots" available.
+Snippets [replace slots](https://svelte.dev/docs/svelte/snippet#Snippets-and-slots) in Svelte 5, and as such are used here to customize the content shown at the bottom of the scroller in various states. The `InfiniteLoader` component has 5 snippet "slots" available.
 
 - `loading`
   - Shown while calling `triggerLoad` and waiting on a response.
 - `noResults`
-  - Shown when there are no more results to display and we haven't fetched any data yet (i.e. data is less than count of items to be shown on first "page").
+  - Shown when you call `complete()` before the first successful load.
 - `noData`
-  - Shown when `loaderState.complete()` is called, indicating we've fetched and displayed all available data.
+  - Shown when you call `complete()` after at least one successful load.
 - `coolingOff`
   - Shown when the loader has not completed and a loop has been detected. It disappears when the `loopTimeout` cooling-off period expires.
 - `error`
-  - Shown when there is an error or `loaderState.error()` has been called. The snippet has an `attemptLoad` parameter passed to it which is just the internal `triggerLoad` function, designed for a "Retry" button or similar.
+  - Shown when `triggerLoad` rejects or you call `loaderState.error()`. The snippet receives a retry callback you can pass to a button’s `onclick` handler.
 
 ## 📦 Contributing
+
+Use Node.js 24.15+ (24.x) or 26+ and the pnpm version pinned in `package.json` for development.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm check
+pnpm lint
+pnpm test run
+pnpm build
+```
+
+`pnpm dev` starts the demo. The demo API delays requests by one second and intentionally fails 10% of them so you can test retries.
 
 - Initially inspired by [jonasgeiler/svelte-infinite-loading](https://github.com/jonasgeiler/svelte-infinite-loading)
 - Open to contributions, issues, and feedback 🙏

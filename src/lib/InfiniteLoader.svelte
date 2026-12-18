@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, type Snippet } from "svelte"
-  import { STATUS, LoaderState } from "./loaderState.svelte"
+  import { STATUS, type LoaderState } from "./loaderState.svelte.js"
 
   type InfiniteLoaderProps = {
     triggerLoad: () => Promise<void>
@@ -32,92 +32,81 @@
     error: errorSnippet
   }: InfiniteLoaderProps = $props()
 
-  let loopTracker = $state<{
-    coolingOff: boolean
-    count: number
-  }>({
-    coolingOff: false,
-    count: 0
-  })
-  let detectionTimer: ReturnType<typeof setTimeout> | undefined
+  let pending = $state(false)
+  let coolingOff = $state(false)
+  let loadTimes: number[] = []
   let coolingOffTimer: ReturnType<typeof setTimeout> | undefined
+  let destroyed = false
 
-  let showLoading = $derived(loaderState.status === STATUS.LOADING)
-  let showError = $derived(loaderState.status === STATUS.ERROR)
-  let showNoResults = $derived(loaderState.status === STATUS.COMPLETE && loaderState.isFirstLoad)
-  let showNoData = $derived(loaderState.status === STATUS.COMPLETE && !loaderState.isFirstLoad)
-  let showCoolingOff = $derived(loaderState.status !== STATUS.COMPLETE && loopTracker.coolingOff)
-
-  function clearTimers() {
-    clearTimeout(detectionTimer)
-    clearTimeout(coolingOffTimer)
-  }
+  const showLoading = $derived(loaderState.status === STATUS.LOADING)
+  const showError = $derived(loaderState.status === STATUS.ERROR)
+  const complete = $derived(loaderState.status === STATUS.COMPLETE)
 
   function trackLoad() {
-    loopTracker.count += 1
+    if (destroyed || loaderState.status !== STATUS.READY) return
 
-    clearTimeout(detectionTimer)
-    detectionTimer = setTimeout(() => {
-      loopTracker.count = 0
-    }, loopDetectionTimeout)
-
-    if (loopTracker.count >= loopMaxCalls) {
-      console.error(
-        `Attempted to execute load function ${loopMaxCalls} or more times within a short period. Please wait before trying again.`
-      )
-
-      loopTracker.coolingOff = true
+    const now = performance.now()
+    loadTimes = loadTimes.filter((time) => now - time < loopDetectionTimeout)
+    loadTimes.push(now)
+    if (loadTimes.length >= loopMaxCalls) {
+      loadTimes = []
+      coolingOff = true
       coolingOffTimer = setTimeout(() => {
-        loopTracker.coolingOff = false
-        loopTracker.count = 0
+        coolingOff = false
       }, loopTimeout)
     }
   }
 
   async function attemptLoad() {
+    const state = loaderState
     if (
-      loaderState.status === STATUS.COMPLETE ||
-      loopTracker.coolingOff ||
-      (loaderState.status !== STATUS.READY && loaderState.status !== STATUS.ERROR)
+      destroyed ||
+      pending ||
+      coolingOff ||
+      (state.status !== STATUS.READY && state.status !== STATUS.ERROR)
     ) {
       return
     }
 
-    loaderState.status = STATUS.LOADING
-
+    pending = true
+    state.status = STATUS.LOADING
     try {
       await triggerLoad()
-      trackLoad()
+      if (state.status === STATUS.LOADING) state.loaded()
+      if (state === loaderState) trackLoad()
     } catch (error) {
       console.error(error)
-      loaderState.error()
+      state.error()
     } finally {
-      if (loaderState.status === STATUS.LOADING) {
-        loaderState.isFirstLoad = false
-        loaderState.status = STATUS.READY
-      }
+      pending = false
     }
   }
 
-  onDestroy(clearTimers)
+  onDestroy(() => {
+    destroyed = true
+    clearTimeout(coolingOffTimer)
+  })
 
   function observeIntersection(node: HTMLElement) {
-    $effect(() => {
-      const appliedIntersectionOptions = {
+    // Re-observe after each load so a short page can still fill the viewport.
+    if (pending || coolingOff || loaderState.status !== STATUS.READY) return
+
+    let active = true
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (active && entries.at(-1)?.isIntersecting) void attemptLoad()
+      },
+      {
         rootMargin: "0px 0px 200px 0px",
         ...intersectionOptions
       }
-      const obs = new IntersectionObserver((entries) => {
-        if (entries[0]?.isIntersecting) {
-          void attemptLoad()
-        }
-      }, appliedIntersectionOptions)
-      obs.observe(node)
+    )
+    observer.observe(node)
 
-      return () => {
-        obs.disconnect()
-      }
-    })
+    return () => {
+      active = false
+      observer.disconnect()
+    }
   }
 </script>
 
@@ -136,33 +125,25 @@
       {:else}
         <div class="infinite-loading">Loading...</div>
       {/if}
-    {/if}
-
-    {#if showNoResults}
+    {:else if complete && loaderState.isFirstLoad}
       {#if noResultsSnippet}
         {@render noResultsSnippet()}
       {:else}
         <div class="infinite-no-results">No results</div>
       {/if}
-    {/if}
-
-    {#if showNoData}
+    {:else if complete}
       {#if noDataSnippet}
         {@render noDataSnippet()}
       {:else}
         <div class="infinite-no-data">No more data</div>
       {/if}
-    {/if}
-
-    {#if showCoolingOff}
+    {:else if coolingOff}
       {#if coolingOffSnippet}
         {@render coolingOffSnippet()}
       {:else}
-        <div class="infinite-cooling-off">Potential loop detected, please wait and try again..</div>
+        <div class="infinite-cooling-off">Potential loop detected, please wait.</div>
       {/if}
-    {/if}
-
-    {#if showError}
+    {:else if showError}
       {#if errorSnippet}
         {@render errorSnippet(attemptLoad)}
       {:else}
@@ -170,7 +151,7 @@
           <div class="infinite-error__label">Oops, something went wrong</div>
           <button
             class="infinite-error__btn"
-            disabled={loaderState.status === STATUS.COMPLETE}
+            disabled={pending}
             onclick={attemptLoad}
             type="button"
           >

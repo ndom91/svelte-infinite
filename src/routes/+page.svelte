@@ -1,56 +1,32 @@
 <script lang="ts">
-  import { page } from "$app/stores"
-  // import SvelteLogo from "$assets/SvelteLogo.svelte"
-  import { LOAD_LIMIT } from "$routes/lib/utils"
-  import UserCard from "$routes/lib/UserCard.svelte"
-  import { InfiniteLoader, LoaderState } from "$lib/index.js"
+  import { resolve } from "$app/paths"
+  import { InfiniteLoader, LoaderState } from "#lib"
+  import type { PageProps, PageData } from "./$types"
+  import UserCard from "./lib/UserCard.svelte"
 
-  const loaderState = new LoaderState()
-  const allItems = $state<{ id: number; body: string }[]>($page.data.items)
-  let pageNumber = $state(1)
+  const { data }: PageProps = $props()
+  let allItems = $derived(data.items)
+  const loaderState = $derived.by(() => {
+    const state = new LoaderState()
+    if (data.items.length) state.loaded()
+    if (data.items.length >= data.totalCount) state.complete()
+    return state
+  })
   let rootElement = $state<HTMLElement>()
 
-  // Load more items on infinite scroll
-  const loadMore = async () => {
-    try {
-      pageNumber += 1
-      const limit = String(LOAD_LIMIT)
-      const skip = String(LOAD_LIMIT * (pageNumber - 1))
-
-      // If there are less results on the first page than the limit,
-      // don't keep trying to fetch more. We're done.
-      if (allItems.length < LOAD_LIMIT) {
-        loaderState.complete()
-        return
-      }
-
-      const searchParams = new URLSearchParams({ limit, skip })
-
-      const dataResponse = await fetch(`/api/data?${searchParams}`)
-
-      if (!dataResponse.ok) {
-        loaderState.error()
-        pageNumber -= 1
-        return
-      }
-      const data = await dataResponse.json()
-
-      if (data.items.length) {
-        allItems.push(...data.items)
-      }
-
-      // There are less items available than fit on one page,
-      // don't keep trying to fetch more. We're done.
-      if (allItems.length >= data.totalCount) {
-        loaderState.complete()
-      } else {
-        loaderState.loaded()
-      }
-    } catch (error) {
-      console.error(error)
-      loaderState.error()
-      pageNumber -= 1
+  async function loadMore() {
+    const state = loaderState
+    const response = await fetch(`${resolve("/api/data")}?skip=${allItems.length}`)
+    if (!response.ok) {
+      state.error()
+      return
     }
+
+    const { items, totalCount }: PageData = await response.json()
+    if (state !== loaderState) return
+    allItems = [...allItems, ...items]
+    if (!items.length || allItems.length >= totalCount) state.complete()
+    else state.loaded()
   }
 </script>
 
@@ -60,11 +36,11 @@
   </nav>
   <!--
     This '.content' element is my IntersectionObserver root because it is the
-    element which has the 'overflow-y: scroll' property on it. 
+    element which has the 'overflow-y: scroll' property on it.
   -->
   <div class="content" bind:this={rootElement}>
     <p>
-      <span><strong>Instructions</strong>: Just keep scrolling..</span>
+      <span><strong>Instructions</strong>: Just keep scrolling.</span>
       <span>
         <strong>Warning</strong>: 10% of requests will <span class="warning-text">fail</span>
       </span>
@@ -119,8 +95,9 @@
     h1 {
       color: white;
       font-size: 2.5rem;
-      font-family: "Operator Mono", "Cascadia Code", "Source Code Pro", Menlo, Consolas,
-        "DejaVu Sans Mono", monospace;
+      font-family:
+        "Operator Mono", "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono",
+        monospace;
       font-weight: 500;
       text-wrap: balance;
     }
@@ -159,15 +136,10 @@
   }
 
   @media (max-width: 500px) {
-    nav {
-      h1 {
-        display: none;
-      }
+    nav h1 {
+      font-size: 1.5rem;
     }
     .content p {
-      flex-direction: column;
-      align-items: flex-start;
-      justify-content: start;
       font-size: 1rem;
     }
   }

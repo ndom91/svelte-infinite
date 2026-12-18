@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest"
-import { STATUS, LoaderState } from "./loaderState.svelte"
+import { STATUS, LoaderState } from "./loaderState.svelte.js"
 
 describe("LoaderState", () => {
   let state: LoaderState

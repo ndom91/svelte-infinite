@@ -1,12 +1,11 @@
 <script lang="ts">
-  const { user } = $props<{ user: { id: number; body: string } }>()
+  import type { PageData } from "../$types"
+
+  const { user }: { user: PageData["items"][number] } = $props()
 </script>
 
 <div class="container">
-  <img
-    src={`https://generative-placeholders.glitch.me/image?width=128&height=128&style=cellular-automata&cells=10&img=${user.id}`}
-    alt="User Avatar"
-  />
+  <div class="avatar" aria-hidden="true" style:--hue={user.id * 137.5}></div>
   <div class="content">
     {user.body}
   </div>
@@ -44,7 +43,13 @@
       background-color: #fff;
       border-radius: 0 0.5rem 0 0.5rem;
     }
-    img {
+    .avatar {
+      flex-shrink: 0;
+      background: repeating-conic-gradient(
+          hsl(var(--hue) 50% 43%) 0 25%,
+          hsl(var(--hue) 60% 75%) 25% 50%
+        )
+        0 0 / 24px 24px;
       width: 96px;
       height: 96px;
       border-radius: 50%;
@@ -52,7 +57,7 @@
     }
   }
   @media (max-width: 768px) {
-    .container img {
+    .container .avatar {
       width: 64px;
       height: 64px;
       margin: 0.5rem;
