@@ -2,7 +2,7 @@
 
 Upgrade directly to **v1.0.0** from **v0.5.2** or any later 0.x release. Keep `InfiniteLoader`, `triggerLoad`, your keyed list and a separate `new LoaderState()` per list. Existing zero-argument async callbacks still work.
 
-**Coming from v0.14.1?** Check the [removed API](#removed-api), [loop limits](#loop-protection) and [error logging](#errors-and-retries). If you last used v0.5.2, also check how your app handles the first page, retries, resets and nested scrolling.
+**Coming from v0.14.x?** Check the [removed API](#removed-api), [loop limits](#loop-protection) and [error logging](#errors-and-retries). If you last used v0.5.2, also check how your app handles the first page, retries, resets and nested scrolling.
 
 ## Upgrade checklist
 
@@ -74,6 +74,8 @@ This version keeps an explicit controller. The endpoint returns `{ items, totalC
 ```
 
 **Already have rows from SSR or a cache?** Use `new LoaderState({ initiallyLoaded: users.length > 0 })`. If all rows are already present, call `loaderState.complete()` before rendering. If you omit `loaderState`, pass `initiallyLoaded={users.length > 0}` to the component instead. An explicit controller supplies its own initial state. See the [SvelteKit example](../README.md#sveltekit-and-ssr).
+
+Since v0.14.2, the private controller reads `initiallyLoaded` only when created. If your app relied on a change in row count to restart loading, use `resetKey` or `state.reset()` when switching lists.
 
 ## Controller state
 
@@ -162,7 +164,7 @@ Invalid or missing limits fall back **independently**. Use a positive safe integ
 - **Short lists.** A visible target is checked again after a successful page. Several pages can load without another scroll. Signal the end explicitly when a page is empty. Returning nothing counts as success and can keep the loop running.
 - **Nested containers.** The default root changed from the viewport to the nearest ancestor with `overflow: auto` or `scroll` on the loading axis. Use `intersectionOptions={{ root: null }}` to restore viewport observation or pass an element to pin a specific container.
 - **Preloading.** Bottom loading still starts 200px early. `distance` applies to the selected edge. Zero waits for intersection. Negative and non-finite values fall back to 200. An explicit `intersectionOptions.rootMargin` wins. If your wrapper sets the old bottom margin unconditionally, remove it before using another direction.
-- **Direction.** Append for `bottom` or `right`. Prepend for `top` or `left` and keep stable row keys. The loader compensates for movement of a visible item, including native scroll anchoring. Remove any duplicate scroll adjustment in your app.
+- **Direction.** Append for `bottom` or `right`. Prepend for `top` or `left` and keep stable row keys. The loader compensates for movement of a visible item, including native scroll anchoring. Since v0.14.2 it also looks inside `display: contents` wrappers and skips sticky and fixed headers. Remove any duplicate scroll adjustment in your app.
 - **Markup.** With children, `class` applies to `.infinite-loader-wrapper`. Without children the wrapper disappears and the class applies to `.infinite-intersection-target`. Place a standalone loader at the correct edge yourself. For both ends, use two standalone loaders with separate controllers and cursors.
 
 ## Snippets, styling and tests
