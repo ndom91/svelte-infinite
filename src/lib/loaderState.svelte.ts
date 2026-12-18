@@ -7,7 +7,7 @@ const requests = new WeakMap<LoaderState, { cancel: () => void; loading: boolean
 type Controls = {
   getState: () => LoaderState
   attemptLoad: () => Promise<void>
-  canLoad: () => boolean
+  canAttemptLoad: () => boolean
   pending: () => boolean
   coolingOff: () => boolean
 }
@@ -112,12 +112,12 @@ export class LoaderState {
 
   /** Whether load() can start a page now. False until mounted. */
   get canLoad() {
-    return this.isReady && (this.#controls?.canLoad() ?? false)
+    return this.isReady && (this.#controls?.canAttemptLoad() ?? false)
   }
 
   /** Whether retry() can retry a failed page now. False until mounted. */
   get canRetry() {
-    return this.isError && (this.#controls?.canLoad() ?? false)
+    return this.isError && (this.#controls?.canAttemptLoad() ?? false)
   }
 
   /** Request a page from a ready loader in either mode. Ignored when unavailable. */

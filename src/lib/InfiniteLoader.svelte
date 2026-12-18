@@ -61,7 +61,7 @@
   connectLoader({
     getState: () => loaderState,
     attemptLoad,
-    canLoad,
+    canAttemptLoad,
     pending: () => requests.busy,
     coolingOff: () => loop?.coolingOff ?? false
   })
@@ -83,13 +83,13 @@
       : intersectionOptions.root
   }
 
-  function canLoad() {
+  function canAttemptLoad() {
     if (disabled || requests.busy) return false
     return loaderState.isError || (loaderState.isReady && !loop?.coolingOff)
   }
 
   function canObserve() {
-    return !manual && !loaderState.isError && canLoad()
+    return !manual && !loaderState.isError && canAttemptLoad()
   }
 
   // Saved snippet actions survive resets, but must never load a replacement list.
@@ -101,7 +101,7 @@
   })
 
   async function attemptLoad() {
-    if (!canLoad()) return
+    if (!canAttemptLoad()) return
 
     const guard = loop
     const edge = direction
@@ -179,7 +179,7 @@
   <button
     class={loaderState.isError ? "infinite-error__btn" : "infinite-load-more"}
     type="button"
-    disabled={!canLoad()}
+    disabled={!canAttemptLoad()}
     bind:this={defaultButton}
     onclick={activateButton}
   >
@@ -225,7 +225,7 @@
       {/if}
     {:else if loaderState.isError}
       {#if errorSnippet}
-        {@render errorSnippet(snippetAction, !canLoad(), loaderState.cause)}
+        {@render errorSnippet(snippetAction, !canAttemptLoad(), loaderState.cause)}
       {:else}
         <div class="infinite-error" role="alert">
           <div class="infinite-error__label">
@@ -244,7 +244,7 @@
       {/if}
     {:else if manual}
       {#if loadButton}
-        {@render loadButton(snippetAction, !canLoad())}
+        {@render loadButton(snippetAction, !canAttemptLoad())}
       {:else}
         {@render actionButton()}
       {/if}
