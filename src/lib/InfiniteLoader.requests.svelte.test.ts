@@ -20,7 +20,7 @@ it("aborts pending work on unmount without marking the page loaded", async () =>
   expect(loaderState.isFirstLoad).toBe(true)
   expect(remove).toHaveBeenCalledWith("scroll", expect.any(Function))
   vi.spyOn(root, "scrollHeight", "get").mockReturnValue(200)
-  request.resolve(LoadResult.complete)
+  request.resolve(LoadResult.lastPage)
   await tick()
   expect(root.scrollTop).toBe(0)
   expect(loaderState.status).toBe("READY")
@@ -138,7 +138,7 @@ it.each(["resolve", "reject"] as const)(
     expect(triggerLoad).toHaveBeenCalledTimes(2)
     expect(triggerLoad.mock.calls[0][1].aborted).toBe(true)
     expect(triggerLoad.mock.calls[1][1].aborted).toBe(false)
-    old[settle](LoadResult.complete)
+    old[settle](LoadResult.lastPage)
     await tick()
     expect(loaderState.status).toBe("LOADING")
     expect(loaderState.cause).toBeUndefined()
@@ -231,7 +231,7 @@ it.each([true, false])(
       expect(loaderState.status).toBe(fail ? "ERROR" : "READY")
       expect(loaderState.canLoad).toBe(false)
       expect(loaderState.isPending).toBe(false)
-      pending.resolve(LoadResult.complete)
+      pending.resolve(LoadResult.lastPage)
       await loading
       expect(loaderState.hasResults).toBe(false)
     } finally {

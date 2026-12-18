@@ -6,7 +6,10 @@ import { renderLoader } from "../test/loader.svelte.js"
 
 it("loads one page per manual click without an observer or a cooldown", async () => {
   vi.stubGlobal("IntersectionObserver", undefined)
-  const { triggerLoad, loaderState } = renderLoader({ manual: true, loopMaxCalls: 1 })
+  const { triggerLoad, loaderState } = renderLoader({
+    manual: true,
+    loopProtection: { maxCalls: 1 }
+  })
   expect(triggerLoad).not.toHaveBeenCalled()
   const button = document.querySelector("button")!
   expect(button.textContent).toContain("Load more")
@@ -200,7 +203,6 @@ it("ignores retained manual controls after unmount", async () => {
 it.each(["throw", "report"] as const)(
   "passes the original cause to custom errors and clears it on retry (%s)",
   async (mode) => {
-    vi.spyOn(console, "error").mockImplementation(() => {})
     const cause = mode === "throw" ? new Error("offline") : { code: 429 }
     let retry!: () => Promise<void>
     let received: unknown
@@ -299,7 +301,7 @@ it.each([true, false])(
     expect(triggerLoad).toHaveBeenCalledTimes(2)
     props.disabled = false
     flushSync()
-    triggerLoad.mockReturnValueOnce(LoadResult.complete)
+    triggerLoad.mockReturnValueOnce(LoadResult.lastPage)
     await retry()
     expect(state.isComplete).toBe(true)
     expect(state.canLoad).toBe(false)
@@ -338,10 +340,14 @@ it("keeps a new programmatic load pending when the old request settles after res
   const fresh = Promise.withResolvers<void>()
   triggerLoad.mockReturnValueOnce(stale.promise).mockReturnValueOnce(fresh.promise)
   const first = state.load()
+  expect(state.isLoading).toBe(true)
+  expect(state.isReady).toBe(false)
+  expect(state.isComplete).toBe(false)
+  expect(state.isError).toBe(false)
   state.reset()
   expect(state.isPending).toBe(false)
   const second = state.load()
-  stale.resolve(LoadResult.complete)
+  stale.resolve(LoadResult.lastPage)
   await first
   expect(state.isPending).toBe(true)
   expect(state.isLoading).toBe(true)
@@ -352,7 +358,11 @@ it("keeps a new programmatic load pending when the old request settles after res
 
 it("updates external controls as a cooldown starts, expires or resets", async () => {
   vi.useFakeTimers()
-  const { loaderState: state, triggerLoad, destroy } = renderLoader({ loopMaxCalls: 1 })
+  const {
+    loaderState: state,
+    triggerLoad,
+    destroy
+  } = renderLoader({ loopProtection: { maxCalls: 1 } })
   await state.load()
   expect(state.isCoolingOff).toBe(true)
   expect(state.canLoad).toBe(false)

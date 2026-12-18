@@ -6,7 +6,7 @@
 
   function loadPage() {
     rows++
-    return LoadResult.complete
+    return LoadResult.lastPage
   }
 </script>
 

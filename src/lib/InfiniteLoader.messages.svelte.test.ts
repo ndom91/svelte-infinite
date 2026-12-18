@@ -29,7 +29,7 @@ it("uses reactive labels for loading, retrying and completing a manual list", as
   props.messages = { ...messages, retry: "Again" }
   flushSync()
   expect(button().textContent).toContain("Again")
-  triggerLoad.mockReturnValueOnce(LoadResult.complete)
+  triggerLoad.mockReturnValueOnce(LoadResult.lastPage)
   await loaderState.retry()
   expect(document.body.textContent).toContain("That's all")
 })
@@ -54,7 +54,10 @@ it("keeps accessible defaults for blank messages and prioritizes snippets", asyn
 
 it("uses custom cooldown text without changing the pause", async () => {
   vi.useFakeTimers()
-  const { loaderState } = renderLoader({ messages: { coolingOff: "Pausing" }, loopMaxCalls: 1 })
+  const { loaderState } = renderLoader({
+    messages: { coolingOff: "Pausing" },
+    loopProtection: { maxCalls: 1 }
+  })
   await loaderState.load()
   expect(document.body.textContent).toContain("Pausing")
   expect(loaderState.canLoad).toBe(false)

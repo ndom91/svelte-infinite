@@ -42,7 +42,7 @@
     if (signal.aborted) return
     if (!items.length) return LoadResult.empty
     allItems = [...allItems, ...items]
-    return allItems.length >= totalCount ? LoadResult.complete : LoadResult.loaded
+    return allItems.length >= totalCount ? LoadResult.lastPage : LoadResult.loaded
   }
 </script>
 

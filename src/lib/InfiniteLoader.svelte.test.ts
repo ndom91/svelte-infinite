@@ -39,7 +39,7 @@ it.each([false, true])(
     }
     triggerLoad.mockImplementationOnce(() => {
       props.initiallyLoaded = true
-      return LoadResult.complete
+      return LoadResult.lastPage
     })
     Observer.current.intersect()
     expect(triggerLoad.mock.calls[0][0].hasResults).toBe(false)
@@ -218,11 +218,14 @@ it("ignores an intersection queued for a previous controller", async () => {
 })
 
 it("offers a manual retry on rejection and stops observing on completion until reset", async () => {
-  vi.spyOn(console, "error").mockImplementation(() => {})
+  const log = vi.spyOn(console, "error").mockImplementation(() => {})
   const { triggerLoad, loaderState } = renderLoader()
-  triggerLoad.mockRejectedValueOnce(new Error("offline"))
+  const failure = new Error("offline")
+  triggerLoad.mockRejectedValueOnce(failure)
   Observer.current.intersect()
   await tick()
+  expect(loaderState.cause).toBe(failure)
+  expect(log).not.toHaveBeenCalled()
   const button = document.querySelector("button")!
   expect(button.textContent).toContain("Retry")
   button.click()
@@ -243,7 +246,7 @@ it("offers a manual retry on rejection and stops observing on completion until r
 })
 
 it("accepts a synchronous callback without starting overlapping loads", async () => {
-  const { triggerLoad, loaderState } = renderLoader({ loopMaxCalls: 1 })
+  const { triggerLoad, loaderState } = renderLoader({ loopProtection: { maxCalls: 1 } })
   triggerLoad.mockImplementation(() => {})
   const observer = Observer.current
   observer.intersect()
@@ -255,7 +258,7 @@ it("accepts a synchronous callback without starting overlapping loads", async ()
 })
 
 it("retries a synchronous exception and honors explicit completion", async () => {
-  vi.spyOn(console, "error").mockImplementation(() => {})
+  const log = vi.spyOn(console, "error").mockImplementation(() => {})
   const { triggerLoad, loaderState } = renderLoader({ manual: true })
   const cause = new Error("Cache unavailable")
   triggerLoad
@@ -266,6 +269,7 @@ it("retries a synchronous exception and honors explicit completion", async () =>
   document.querySelector("button")!.click()
   await tick()
   expect(loaderState.cause).toBe(cause)
+  expect(log).not.toHaveBeenCalled()
   expect(document.body.textContent).toContain("Retry")
   document.querySelector("button")!.click()
   await tick()

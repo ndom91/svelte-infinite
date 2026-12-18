@@ -20,6 +20,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#examples">Examples</a> ·
   <a href="#api">API</a> ·
+  <a href="https://github.com/ndom91/svelte-infinite/blob/main/docs/migration_v1.0.0.md">Migrating to v1</a> ·
   <a href="#contributing">Contributing</a>
 </p>
 
@@ -251,7 +252,7 @@ Return a `LoadResult` from `triggerLoad` or call a method on the controller. A c
 | -------------------------------- | ------------------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | More items may be available      | `LoadResult.loaded` or nothing | `state.loaded()`                   | The loader is ready for another page.                                                                                        |
 | No new items                     | `LoadResult.empty`             | `state.complete()`                 | Loading stops. The loader shows “No results” for an empty list or “No more data” if a previous page was loaded or preloaded. |
-| The page contains the last items | `LoadResult.complete`          | `state.loaded({ complete: true })` | Loading stops and shows “No more data”, even on the first page.                                                              |
+| The page contains the last items | `LoadResult.lastPage`          | `state.loaded({ complete: true })` | Loading stops and shows “No more data”, even on the first page.                                                              |
 
 For example, a synchronous handler can reveal cached items in batches without an extra request at the end.
 
@@ -262,16 +263,16 @@ function loadMore() {
   const page = cachedUsers.slice(users.length, users.length + 20)
   if (!page.length) return LoadResult.empty
   users.push(...page)
-  return users.length === cachedUsers.length ? LoadResult.complete : LoadResult.loaded
+  return users.length === cachedUsers.length ? LoadResult.lastPage : LoadResult.loaded
 }
 ```
 
 ### Errors and cancellation
 
-- **Failure** — throw or call `state.error(cause)` to pause loading until retry or reset. `state.cause` holds the original value until retry, reset or another status change. The default UI keeps the details private.
+- **Failure** — throw or call `state.error(cause)` to pause loading until retry or reset. `state.cause` holds the original value until retry, reset or another status change. The default UI keeps the details private. The loader does not log failures or rethrow them from `load()` or `retry()`.
 - **Cancellation** — pass `signal` to `fetch`. Resetting, replacing the controller or unmounting aborts the signal. The loader ignores returned results and errors from canceled requests. Check `signal.aborted` before updating items or calling controller methods after an `await`, including in a `catch` block. Requests share the same controller, so a late `state.error()` can affect a newer load.
 
-If you handle errors yourself, guard the write like this.
+To log failures in your app, check for cancellation before reporting the error.
 
 ```ts
 try {
@@ -280,13 +281,15 @@ try {
   if (!page.length) return state.complete()
   users.push(...page)
 } catch (cause) {
-  if (!signal.aborted) state.error(cause)
+  if (signal.aborted) return
+  console.error("Could not load users", cause)
+  state.error(cause)
 }
 ```
 
 ### TypeScript
 
-**Upgrading from v0.11.0** — Existing async callbacks still work. A `LoadHandler` can now return `void | LoadResult | Promise<void | LoadResult>`. If your wrapper calls a handler directly, use `return await handler(state, signal)` to forward the result and handle synchronous returns. Update wrappers that require `Promise<void>` or chain `.then()` directly. The snippet actions `load()` and `retry()` still return `Promise<void>`.
+A `LoadHandler` returns `void | LoadResult | Promise<void | LoadResult>`. The snippet actions `load()` and `retry()` return `Promise<void>`.
 
 Import `LoadHandler` to infer the controller and signal in a callback. For wrappers and shared settings, use `InfiniteLoaderProps`, `LoadDirection` and `LoadStatus` from the package root.
 
@@ -338,13 +341,13 @@ By default, five successful automatic loads within two seconds trigger a three-s
 
 Set any subset of the following options with `loopProtection={{ maxCalls: 3, windowMs: 2000, cooldownMs: 5000 }}`. Use the exported `LoopProtectionOptions` type for shared settings.
 
-| Option       | Default | Purpose                                    | Previous prop          |
-| ------------ | ------: | ------------------------------------------ | ---------------------- |
-| `maxCalls`   |     `5` | Successful loads needed to trigger a pause | `loopMaxCalls`         |
-| `windowMs`   |  `2000` | Rolling time window in milliseconds        | `loopDetectionTimeout` |
-| `cooldownMs` |  `3000` | Pause duration in milliseconds             | `loopTimeout`          |
+| Option       | Default | Purpose                                    |
+| ------------ | ------: | ------------------------------------------ |
+| `maxCalls`   |     `5` | Successful loads needed to trigger a pause |
+| `windowMs`   |  `2000` | Rolling time window in milliseconds        |
+| `cooldownMs` |  `3000` | Pause duration in milliseconds             |
 
-The previous props are deprecated but still work. Each grouped option takes precedence over its corresponding prop. Changes apply to the next successful load and leave an active cooldown intact.
+Use a positive safe integer for `maxCalls`, a positive finite number for `windowMs` and a delay between 1 and 2,147,483,647 ms for `cooldownMs`. Each invalid or omitted field uses its own default. Changes apply to the next successful load and leave an active cooldown intact.
 
 `loopProtection={false}` clears the cooldown and history but keeps automatic loading active. Only disable protection if your handler reliably signals the end of the list. A visible target can otherwise trigger requests indefinitely. Manual mode always skips loop protection.
 
@@ -363,9 +366,7 @@ For external control, import `LoaderState` from `svelte-infinite`, create one `c
 
 Both `load()` and `retry()` return `Promise<void>`. They share the built-in controls’ request checks and error handling. Calls are ignored before mount, after unmount, while disabled, while a request is pending or after completion. In automatic mode, `load()` also respects loop protection. When replacing a controller, wait for Svelte’s `tick()` before calling the new one.
 
-If a promise resolves to an object with `complete: true`, `.then(state.loaded)` now marks the page as final. Use `.then(() => state.loaded())` to ignore the resolved value.
-
-Read `status` directly or use the reactive getters `isReady`, `isLoading`, `isComplete` and `isError`. They reflect the matching status. `isPending` stays true until the request finishes or is canceled, even if the handler calls `loaded()` or `error()` early. `isCoolingOff` tracks automatic loop protection pauses.
+Read the current state from the read-only `status` property or use the reactive getters `isReady`, `isLoading`, `isComplete` and `isError`. They reflect the matching status. `isPending` stays true until the request finishes or is canceled, even if the handler calls `loaded()` or `error()` early. `isCoolingOff` tracks automatic loop protection pauses.
 
 For controls outside the loader, use `canLoad` and `canRetry`. Both are reactive and start out false during server rendering. This example uses the [quick start](#quick-start) script with an imported `LoaderState` and `const loaderState = new LoaderState()`.
 
@@ -381,7 +382,7 @@ For controls outside the loader, use `canLoad` and `canRetry`. Both are reactive
 </InfiniteLoader>
 ```
 
-`hasResults` is the inverse of `isFirstLoad`. It tracks successful or preloaded pages even after an error or completion. It does not inspect your array. Calling `reset()` immediately aborts the pending request’s signal and increments the read-only `resetVersion`.
+`hasResults` is the inverse of the read-only `isFirstLoad` property. It tracks successful or preloaded pages even after an error or completion. It does not inspect your array. Calling `reset()` immediately aborts the pending request’s signal and increments the read-only `resetVersion`.
 
 ### Messages
 
@@ -476,7 +477,7 @@ After building, `pnpm size` measures the minified client bundle with built-in CS
 
 The compatibility check installs the packed library in temporary npm projects with Svelte 5.29.0 and the latest Svelte 5 allowed by npm. It checks TypeScript declarations, server rendering, hydration, automatic loading and retries without SvelteKit. CI tests the exact tarball prepared for publication. Local npm release-age settings can select a slightly older version.
 
-[Report a bug](https://github.com/ndom91/svelte-infinite/issues/new) · [Browse issues](https://github.com/ndom91/svelte-infinite/issues) · [Migration guide for v0.5.0](https://github.com/ndom91/svelte-infinite/pull/12)
+[Report a bug](https://github.com/ndom91/svelte-infinite/issues/new) · [Browse issues](https://github.com/ndom91/svelte-infinite/issues)
 
 ## License
 

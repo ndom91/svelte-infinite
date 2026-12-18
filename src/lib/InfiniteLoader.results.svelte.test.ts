@@ -29,9 +29,14 @@ it("rechecks after a successful page and stops on a later empty page", async () 
   expect(document.body.textContent).toContain("No more data")
 })
 
+it("exposes only the three page outcomes and preserves the shared final-page symbol", () => {
+  expect(Object.keys(LoadResult).sort()).toEqual(["empty", "lastPage", "loaded"])
+  expect(LoadResult.lastPage).toBe(Symbol.for("svelte-infinite.complete"))
+})
+
 it("counts a single nonempty page as results in manual mode", async () => {
   const { triggerLoad, loaderState } = renderLoader({ manual: true })
-  triggerLoad.mockResolvedValueOnce(LoadResult.complete)
+  triggerLoad.mockResolvedValueOnce(LoadResult.lastPage)
   document.querySelector("button")!.click()
   await tick()
   expect(loaderState.hasResults).toBe(true)
@@ -44,7 +49,7 @@ it("keeps explicit controller updates when the handler also returns a result", a
   triggerLoad
     .mockImplementationOnce((state) => {
       state.error("offline")
-      return LoadResult.complete
+      return LoadResult.lastPage
     })
     .mockImplementationOnce((state) => {
       state.complete()

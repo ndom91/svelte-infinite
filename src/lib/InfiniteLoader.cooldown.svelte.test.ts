@@ -5,7 +5,7 @@ import { renderLoader } from "../test/loader.svelte.js"
 
 it("rechecks a ready target and clears load history and cooldown on reset", async () => {
   vi.useFakeTimers()
-  const { loaderState } = renderLoader({ loopMaxCalls: 2 })
+  const { loaderState } = renderLoader({ loopProtection: { maxCalls: 2 } })
   Observer.current.intersect()
   await tick()
   const ready = Observer.current
@@ -29,9 +29,7 @@ it("rechecks a ready target and clears load history and cooldown on reset", asyn
 it("counts successful loads in a rolling window and resumes after cooldown", async () => {
   vi.useFakeTimers()
   renderLoader({
-    loopMaxCalls: 3,
-    loopDetectionTimeout: 100,
-    loopTimeout: 500
+    loopProtection: { maxCalls: 3, windowMs: 100, cooldownMs: 500 }
   })
   for (const delay of [0, 60, 60]) {
     vi.advanceTimersByTime(delay)
@@ -51,7 +49,7 @@ it("counts successful loads in a rolling window and resumes after cooldown", asy
 
 it("clears automatic cooldown when entering manual mode and keeps retries available", async () => {
   vi.useFakeTimers()
-  const { props, triggerLoad } = renderLoader({ manual: false, loopMaxCalls: 1 })
+  const { props, triggerLoad } = renderLoader({ manual: false, loopProtection: { maxCalls: 1 } })
 
   Observer.current.intersect()
   await tick()
@@ -72,7 +70,7 @@ it("clears automatic cooldown when entering manual mode and keeps retries availa
 
 it("does not count a manual request that finishes in automatic mode", async () => {
   const page = Promise.withResolvers<void>()
-  const { props, triggerLoad } = renderLoader({ manual: true, loopMaxCalls: 1 })
+  const { props, triggerLoad } = renderLoader({ manual: true, loopProtection: { maxCalls: 1 } })
   triggerLoad.mockReturnValue(page.promise)
 
   document.querySelector("button")!.click()
@@ -85,7 +83,7 @@ it("does not count a manual request that finishes in automatic mode", async () =
 
 it("disposes the cooldown timer on unmount", async () => {
   vi.useFakeTimers()
-  const { destroy } = renderLoader({ loopMaxCalls: 1 })
+  const { destroy } = renderLoader({ loopProtection: { maxCalls: 1 } })
   Observer.current.intersect()
   await tick()
   expect(vi.getTimerCount()).toBe(1)
@@ -93,13 +91,10 @@ it("disposes the cooldown timer on unmount", async () => {
   expect(vi.getTimerCount()).toBe(0)
 })
 
-it("applies grouped loop limits before individual props", async () => {
+it("excludes loads at the window boundary and resumes exactly at cooldown expiry", async () => {
   vi.useFakeTimers()
   const { loaderState } = renderLoader({
-    loopProtection: { maxCalls: 2, windowMs: 100, cooldownMs: 400 },
-    loopMaxCalls: 1,
-    loopDetectionTimeout: 500,
-    loopTimeout: 1000
+    loopProtection: { maxCalls: 2, windowMs: 100, cooldownMs: 400 }
   })
   await loaderState.load()
   expect(loaderState.isCoolingOff).toBe(false)
@@ -114,14 +109,13 @@ it("applies grouped loop limits before individual props", async () => {
   expect(loaderState.isCoolingOff).toBe(false)
 })
 
-it("keeps history on option updates and falls back to individual props per field", async () => {
+it("keeps history and active cooldowns on option updates", async () => {
   vi.useFakeTimers()
   const { loaderState, props } = renderLoader({
-    loopProtection: { maxCalls: 3 },
-    loopTimeout: 50
+    loopProtection: { maxCalls: 3 }
   })
   await loaderState.load()
-  props.loopProtection = { maxCalls: 2 }
+  props.loopProtection = { maxCalls: 2, cooldownMs: 50 }
   flushSync()
   await loaderState.load()
   expect(loaderState.isCoolingOff).toBe(true)
@@ -152,3 +146,45 @@ it("disables loop protection without disabling automatic loads and starts fresh 
   await loaderState.load()
   expect(loaderState.isCoolingOff).toBe(true)
 })
+
+it.each([0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])(
+  "uses five calls for invalid maxCalls %s and keeps the configured cooldown",
+  async (maxCalls) => {
+    vi.useFakeTimers()
+    const { loaderState } = renderLoader({ loopProtection: { maxCalls, cooldownMs: 40 } })
+    for (let i = 0; i < 4; i++) await loaderState.load()
+    expect(loaderState.isCoolingOff).toBe(false)
+    await loaderState.load()
+    expect(loaderState.isCoolingOff).toBe(true)
+    vi.advanceTimersByTime(40)
+    expect(loaderState.isCoolingOff).toBe(false)
+  }
+)
+
+it.each([0, -1, NaN, Infinity])(
+  "uses a two-second window for invalid windowMs %s and keeps maxCalls",
+  async (windowMs) => {
+    vi.useFakeTimers()
+    const { loaderState } = renderLoader({ loopProtection: { maxCalls: 2, windowMs } })
+    await loaderState.load()
+    vi.advanceTimersByTime(2000)
+    await loaderState.load()
+    expect(loaderState.isCoolingOff).toBe(false)
+    vi.advanceTimersByTime(1999)
+    await loaderState.load()
+    expect(loaderState.isCoolingOff).toBe(true)
+  }
+)
+
+it.each([0, -1, 0.5, NaN, Infinity, 2 ** 31])(
+  "uses a three-second pause for invalid cooldownMs %s and keeps maxCalls",
+  async (cooldownMs) => {
+    vi.useFakeTimers()
+    const { loaderState } = renderLoader({ loopProtection: { maxCalls: 1, cooldownMs } })
+    await loaderState.load()
+    vi.advanceTimersByTime(2999)
+    expect(loaderState.isCoolingOff).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(loaderState.isCoolingOff).toBe(false)
+  }
+)

@@ -32,12 +32,15 @@ it("exports the component and controller types from the package entry point", ()
   expectTypeOf<() => void>().toExtend<LoadHandler>()
   expectTypeOf<() => Promise<void>>().toExtend<LoadHandler>()
   expectTypeOf(() => LoadResult.empty).toExtend<LoadHandler>()
-  expectTypeOf(async () => LoadResult.complete).toExtend<LoadHandler>()
+  expectTypeOf(async () => LoadResult.lastPage).toExtend<LoadHandler>()
   expectTypeOf<() => symbol>().not.toExtend<LoadHandler>()
   expectTypeOf<InfiniteLoaderProps["messages"]>().toEqualTypeOf<LoaderMessages | undefined>()
   expectTypeOf<InfiniteLoaderProps["loopProtection"]>().toEqualTypeOf<
     LoopProtectionOptions | false | undefined
   >()
+  expectTypeOf<
+    Extract<keyof InfiniteLoaderProps, "loopMaxCalls" | "loopTimeout" | "loopDetectionTimeout">
+  >().toBeNever()
   expectTypeOf<LoaderState["load"]>().toEqualTypeOf<() => Promise<void>>()
   expectTypeOf<LoaderState["retry"]>().toEqualTypeOf<() => Promise<void>>()
   expectTypeOf<LoadDirection>().toEqualTypeOf<"top" | "right" | "bottom" | "left">()

@@ -10,6 +10,14 @@ export const props: InfiniteLoaderProps = {
   triggerLoad(state, signal) {
     if (signal.aborted) return
     if (++attempts === 1) return state.error()
-    return LoadResult.complete
+    return LoadResult.lastPage
   }
+}
+
+// Check the declarations shipped in the tarball without changing the running example.
+export function checkController(state: LoaderState) {
+  // @ts-expect-error Only the loader can enter LOADING.
+  state.status = "LOADING"
+  // @ts-expect-error Result history is read-only.
+  state.isFirstLoad = false
 }

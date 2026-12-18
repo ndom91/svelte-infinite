@@ -43,11 +43,12 @@ export const LoadResult = Object.freeze({
   /** No new items. Stop loading and preserve any previous results. */
   empty: Symbol.for("svelte-infinite.empty") as LoadResult,
   /** A nonempty final page. Stop loading and count the new items as results. */
-  complete: Symbol.for("svelte-infinite.complete") as LoadResult
+  lastPage: Symbol.for("svelte-infinite.complete") as LoadResult
 })
 
 /**
  * Load one page synchronously or asynchronously. Callbacks may omit trailing arguments.
+ * Thrown or rejected errors become state.cause without logging or rethrowing.
  * @param state The list controller, shared across requests.
  * @param signal Aborted on reset, replacement or unmount. Check it before applying late responses.
  * @returns A LoadResult or nothing for success. Canceled requests have their results ignored.
@@ -57,19 +58,26 @@ export type LoadHandler = (
   signal: AbortSignal
 ) => void | LoadResult | Promise<void | LoadResult>
 
+// Only the request manager can start loading or cancel without resetting history.
+let setRequestStatus: (state: LoaderState, status: "READY" | "LOADING") => void
+
 /** Reactive state for a single list. Create a separate instance for each loader. */
 export class LoaderState {
   #resetVersion = $state(0)
-  /** True until the first successful page, unless initialized with preloaded rows. */
-  isFirstLoad = $state(true)
+  #isFirstLoad = $state(true)
   #status = $state<keyof typeof STATUS>(STATUS.READY)
   #cause = $state.raw<unknown>()
 
-  /** Current loading status. Prefer the controller methods to transition between states. */
+  static {
+    setRequestStatus = (state, status) => state.#setStatus(status)
+  }
+
+  /** Read-only loading status. Use the controller methods to transition between states. */
   get status() {
     return this.#status
   }
-  set status(value: keyof typeof STATUS) {
+
+  #setStatus(value: keyof typeof STATUS) {
     this.#status = value
     // A teardown can see the previous reactive status during a same-batch unmount.
     const request = requests.get(this)
@@ -132,6 +140,11 @@ export class LoaderState {
     return this.status === STATUS.ERROR
   }
 
+  /** True until the first successful page, unless initialized with preloaded rows. */
+  get isFirstLoad() {
+    return this.#isFirstLoad
+  }
+
   /** True after a successful page or when seeded with preloaded rows. */
   get hasResults() {
     return !this.isFirstLoad
@@ -144,7 +157,7 @@ export class LoaderState {
 
   /** Set initiallyLoaded to true for preloaded rows. It defaults to false and resets clear it. */
   constructor({ initiallyLoaded = false } = {}) {
-    this.isFirstLoad = !initiallyLoaded
+    this.#isFirstLoad = !initiallyLoaded
   }
 
   /** Capture before fetching and compare before writing results to discard stale responses. */
@@ -157,20 +170,20 @@ export class LoaderState {
     (): void
     (options: { complete: boolean }): void
   } = (options?: { complete: boolean }) => {
-    this.isFirstLoad = false
-    this.status = options?.complete === true ? STATUS.COMPLETE : STATUS.READY
+    this.#isFirstLoad = false
+    this.#setStatus(options?.complete === true ? STATUS.COMPLETE : STATUS.READY)
   }
 
   /** Stop loading without marking a new page successful. Preserves earlier results. */
   complete = () => {
-    this.status = STATUS.COMPLETE
+    this.#setStatus(STATUS.COMPLETE)
   }
 
   /** Abort pending work and start a fresh list. Clear your own items and cursor separately. */
   reset = () => {
     this.#resetVersion = untrack(() => this.#resetVersion) + 1
-    this.isFirstLoad = true
-    this.status = STATUS.READY
+    this.#isFirstLoad = true
+    this.#setStatus(STATUS.READY)
     const cancel = requests.get(this)?.cancel
     if (cancel) untrack(cancel)
   }
@@ -178,7 +191,7 @@ export class LoaderState {
   /** Pause loading and optionally provide a cause to the error snippet. */
   error = (cause?: unknown) => {
     this.#cause = cause
-    this.status = STATUS.ERROR
+    this.#setStatus(STATUS.ERROR)
   }
 }
 
@@ -230,25 +243,24 @@ export function createRequests(getState: () => LoaderState) {
       const clearLoading = request.loading && requests.get(state) === request
       finish()
       if (clearLoading) {
-        state.status = STATUS.READY
+        setRequestStatus(state, STATUS.READY)
       }
       controller.abort()
     }
 
-    state.status = STATUS.LOADING
+    setRequestStatus(state, STATUS.LOADING)
     try {
       const result = await load(state, controller.signal)
       if (!isCurrent()) return
       if (state.isLoading) {
         if (result === LoadResult.empty) state.complete()
-        else if (result === LoadResult.complete) state.loaded({ complete: true })
+        else if (result === LoadResult.lastPage) state.loaded({ complete: true })
         else state.loaded()
       }
       const restoration = afterLoad(isCurrent)
       if (restoration) await restoration
     } catch (error) {
       if (!isCurrent()) return
-      console.error(error)
       state.error(error)
     } finally {
       finish()
