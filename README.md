@@ -178,6 +178,27 @@ pnpm build
 - Initially inspired by [jonasgeiler/svelte-infinite-loading](https://github.com/jonasgeiler/svelte-infinite-loading)
 - Open to contributions, issues, and feedback 🙏
 
+### Publishing to npm
+
+[Publish to npm](.github/workflows/publish.yml) runs on new stable tags such as `v1.2.3`. It checks that the commit is on `main` and that the tag matches the package version. After lint, type checks, tests, and a production build, a separate job publishes the verified tarball with [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and provenance. Prerelease tags and updates to existing tags do not publish.
+
+**One-time setup** — restrict the GitHub `npm` environment to deployment tags matching `v*.*.*`. Limit who can create release tags with a repository ruleset. As an authenticated npm maintainer, authorize the workflow using a recent npm CLI with `npm trust` support.
+
+```bash
+npm trust github svelte-infinite --repo ndom91/svelte-infinite --file publish.yml --env npm --allow-publish
+```
+
+No npm token is needed in GitHub. To release from a clean, up-to-date `main`, choose an unused version and push the version commit before the tag.
+
+```bash
+version=0.7.2 # Example only. Set this to the next release version.
+npm version "$version"
+git push origin main
+git push origin "refs/tags/v$version"
+```
+
+If a tag already exists, choose a new unused version. Never move a published tag.
+
 ## 📝 License
 
 MIT

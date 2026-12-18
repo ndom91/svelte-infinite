@@ -1,0 +1,89 @@
+name: Publish to npm
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions: {}
+
+concurrency:
+  group: npm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'ndom91/svelte-infinite' && github.event.created && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Verify the tag before installing dependencies
+        run: |
+          git merge-base --is-ancestor HEAD origin/main || {
+            echo "::error::Release commits must be on main"
+            exit 1
+          }
+          node <<'NODE'
+          const { name, version } = require('./package.json')
+          if (name !== 'svelte-infinite' || process.env.GITHUB_REF_NAME !== 'v' + version) {
+            throw new Error(`Tag ${process.env.GITHUB_REF_NAME} does not match ${name}@${version}`)
+          }
+          NODE
+
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm check
+      - run: pnpm test run
+      - run: pnpm build
+      - run: npm pack --ignore-scripts
+
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package-${{ github.run_attempt }}
+          path: svelte-infinite-*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      # No source checkout, dependency installation or package scripts in this job.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+
+      - name: Verify and publish the packed library
+        run: |
+          package="./svelte-infinite-${GITHUB_REF_NAME#v}.tgz"
+          tar -xOf "$package" package/package.json | node -e '
+            const { name, version } = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
+            if (name !== "svelte-infinite" || "v" + version !== process.env.GITHUB_REF_NAME) {
+              throw new Error("Packed package does not match the release tag")
+            }
+          '
+          npm publish "$package" --ignore-scripts --access public --provenance
