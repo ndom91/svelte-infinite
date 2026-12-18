@@ -806,3 +806,32 @@ it("does not count a manual request that finishes in automatic mode", async () =
   expect(document.body.textContent).not.toContain("Potential loop")
   await unmount(component)
 })
+
+it("lets callbacks guard late error writes while keeping the same controller", async () => {
+  const { component, loaderState, triggerLoad } = renderLoader()
+  const old = Promise.withResolvers<void>()
+  const fresh = Promise.withResolvers<void>()
+  triggerLoad
+    .mockImplementationOnce(async (state, signal) => {
+      try {
+        await old.promise
+      } catch {
+        if (!signal.aborted) state.error()
+      }
+    })
+    .mockReturnValueOnce(fresh.promise)
+  Observer.current.intersect()
+  loaderState.reset()
+  flushSync()
+  Observer.current.intersect()
+  expect(triggerLoad.mock.calls[0][0]).toBe(loaderState)
+  expect(triggerLoad.mock.calls[1][0]).toBe(loaderState)
+  old.reject(new DOMException("Aborted", "AbortError"))
+  await tick()
+  expect(loaderState.status).toBe("LOADING")
+  fresh.resolve()
+  await tick()
+  expect(loaderState.status).toBe("READY")
+  expect(loaderState.isFirstLoad).toBe(false)
+  await unmount(component)
+})

@@ -41,12 +41,13 @@ Wrap your list in `InfiniteLoader` and give it a function that fetches one page.
   const users = $state<User[]>([])
   const loaderState = new LoaderState()
 
-  async function loadMore() {
-    const response = await fetch(`/api/users?skip=${users.length}`)
-    if (!response.ok) return loaderState.error()
+  async function loadMore(state: LoaderState, signal: AbortSignal) {
+    const response = await fetch(`/api/users?skip=${users.length}`, { signal })
+    if (!response.ok) throw new Error("Could not load users")
 
     const page: User[] = await response.json()
-    if (!page.length) return loaderState.complete()
+    if (signal.aborted) return
+    if (!page.length) return state.complete()
 
     users.push(...page)
   }
@@ -244,7 +245,20 @@ The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes
 - **Success** — append or prepend the new items and let the promise resolve. The loader marks the page loaded automatically.
 - **End of list** — call `state.complete()`. If the first response contains the entire list, call `state.loaded()` before `state.complete()` to distinguish it from an empty result.
 - **Failure** — throw or call `state.error()` to pause loading until retry or reset.
-- **Cancellation** — pass `signal` to `fetch`. Resetting, replacing the controller or unmounting aborts the signal. Check `signal.aborted` before applying results from work that can't be canceled.
+- **Cancellation** — pass `signal` to `fetch`. Resetting, replacing the controller or unmounting aborts the signal. The loader ignores rejections from canceled requests. Check `signal.aborted` before updating items or calling controller methods after an `await`, including in a `catch` block. Requests share the same controller, so a late `state.error()` can affect a newer load.
+
+If you handle errors yourself, guard the write like this.
+
+```ts
+try {
+  const page = await fetchPage(signal)
+  if (signal.aborted) return
+  if (!page.length) return state.complete()
+  users.push(...page)
+} catch {
+  if (!signal.aborted) state.error()
+}
+```
 
 ### Props
 
