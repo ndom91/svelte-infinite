@@ -3,6 +3,7 @@ import { expect, expectTypeOf, it, vi } from "vitest"
 import {
   InfiniteLoader,
   LoaderState,
+  LoadResult,
   type InfiniteLoaderProps,
   type LoadDirection,
   type LoadStatus,
@@ -24,10 +25,13 @@ it.each([true, false])(
 it("exports the component and controller types from the package entry point", () => {
   expectTypeOf<InfiniteLoaderProps["triggerLoad"]>().toEqualTypeOf<LoadHandler>()
   expectTypeOf<LoadHandler>().toEqualTypeOf<
-    (state: LoaderState, signal: AbortSignal) => void | Promise<void>
+    (state: LoaderState, signal: AbortSignal) => void | LoadResult | Promise<void | LoadResult>
   >()
   expectTypeOf<() => void>().toExtend<LoadHandler>()
   expectTypeOf<() => Promise<void>>().toExtend<LoadHandler>()
+  expectTypeOf(() => LoadResult.empty).toExtend<LoadHandler>()
+  expectTypeOf(async () => LoadResult.complete).toExtend<LoadHandler>()
+  expectTypeOf<() => symbol>().not.toExtend<LoadHandler>()
   expectTypeOf<LoadDirection>().toEqualTypeOf<"top" | "right" | "bottom" | "left">()
   expectTypeOf<LoadStatus>().toEqualTypeOf<"READY" | "LOADING" | "COMPLETE" | "ERROR">()
 })

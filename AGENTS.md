@@ -5,7 +5,7 @@ Keep the published library small, free of runtime dependencies and usable withou
 
 ## Project map
 
-- [src/lib/index.ts](src/lib/index.ts) exports `InfiniteLoader`, `LoaderState` and the public types `InfiniteLoaderProps`, `LoadHandler`, `LoadDirection` and `LoadStatus`.
+- [src/lib/index.ts](src/lib/index.ts) exports `InfiniteLoader`, `LoaderState`, `LoadResult` and the public types `InfiniteLoaderProps`, `LoadHandler`, `LoadDirection` and `LoadStatus`.
 - [InfiniteLoader.svelte](src/lib/InfiniteLoader.svelte) owns observation, load eligibility and status snippets.
 - [loopGuard.svelte.ts](src/lib/loopGuard.svelte.ts) tracks automatic loads and owns the cooldown timer.
 - [loaderState.svelte.ts](src/lib/loaderState.svelte.ts) owns reactive status, first-load state, reset versions and request lifetime.
@@ -26,6 +26,7 @@ Keep SvelteKit imports and demo-specific data fetching out of `src/lib`.
 
 - Each list owns a separate controller. Both private and caller-supplied controllers must work.
 - Pass the active controller and a fresh `AbortSignal` to `triggerLoad`. Preserve zero-argument callbacks.
+- Accept synchronous and asynchronous handlers. Apply returned `LoadResult` values only to the current request while still loading. Explicit controller updates take precedence.
 - Allow one pending request per controller version, even if the callback calls `loaded()` before its promise settles.
 - Abort on reset, controller replacement and unmount. An old request must never clear a newer retry or report an error for it.
 - A changed `resetKey` and a manual `reset()` clear load history and cooldowns. Preserve a retry started in the same event.

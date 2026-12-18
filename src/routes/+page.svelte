@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths"
-  import { InfiniteLoader, LoaderState, type LoadHandler } from "#lib"
+  import { InfiniteLoader, LoaderState, LoadResult, type LoadHandler } from "#lib"
   import type { PageProps, PageData } from "./$types"
   import UserCard from "./lib/UserCard.svelte"
 
@@ -22,9 +22,9 @@
 
     const { items, totalCount }: PageData = await response.json()
     if (signal.aborted) return
+    if (!items.length) return LoadResult.empty
     allItems = [...allItems, ...items]
-    if (!items.length) return state.complete()
-    state.loaded({ complete: allItems.length >= totalCount })
+    return allItems.length >= totalCount ? LoadResult.complete : LoadResult.loaded
   }
 </script>
 

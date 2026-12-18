@@ -4,7 +4,7 @@ import { LoaderState } from "./loaderState.svelte.js"
 
 export { InfiniteLoader, LoaderState }
 
-export type { LoadHandler } from "./loaderState.svelte.js"
+export { LoadResult, type LoadHandler } from "./loaderState.svelte.js"
 
 /** All props and snippets accepted by InfiniteLoader. */
 export type InfiniteLoaderProps = ComponentProps<typeof InfiniteLoader>

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest"
 import { createRawSnippet, flushSync, tick } from "svelte"
-import { LoaderState } from "./index.js"
+import { LoaderState, LoadResult } from "./index.js"
 import { Observer } from "../test/observer"
 import { renderLoader } from "../test/loader.svelte.js"
 
@@ -11,7 +11,7 @@ it("aborts pending work on unmount without marking the page loaded", async () =>
     direction: "top",
     intersectionOptions: { root }
   })
-  const request = Promise.withResolvers<void>()
+  const request = Promise.withResolvers<LoadResult>()
   triggerLoad.mockReturnValueOnce(request.promise)
   Observer.current.intersect()
   await destroy()
@@ -19,7 +19,7 @@ it("aborts pending work on unmount without marking the page loaded", async () =>
   expect(loaderState.isFirstLoad).toBe(true)
   expect(remove).toHaveBeenCalledWith("scroll", expect.any(Function))
   vi.spyOn(root, "scrollHeight", "get").mockReturnValue(200)
-  request.resolve()
+  request.resolve(LoadResult.complete)
   await tick()
   expect(root.scrollTop).toBe(0)
   expect(loaderState.status).toBe("READY")
@@ -126,7 +126,7 @@ it.each(["resolve", "reject"] as const)(
   "ignores an old request that settles after reset (%s)",
   async (settle) => {
     const { loaderState, triggerLoad } = renderLoader()
-    const old = Promise.withResolvers<void>()
+    const old = Promise.withResolvers<LoadResult>()
     const current = Promise.withResolvers<void>()
     triggerLoad.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise)
     Observer.current.intersect()
@@ -137,7 +137,7 @@ it.each(["resolve", "reject"] as const)(
     expect(triggerLoad).toHaveBeenCalledTimes(2)
     expect(triggerLoad.mock.calls[0][1].aborted).toBe(true)
     expect(triggerLoad.mock.calls[1][1].aborted).toBe(false)
-    old[settle]()
+    old[settle](LoadResult.complete)
     await tick()
     expect(loaderState.status).toBe("LOADING")
     expect(loaderState.cause).toBeUndefined()
@@ -179,7 +179,8 @@ it("lets callbacks guard late error writes while keeping the same controller", a
 
 it("keeps a replacement controller's server data when its key changes too", async () => {
   const { props, triggerLoad } = renderLoader({ resetKey: 1 })
-  triggerLoad.mockReturnValue(new Promise<void>(() => {}))
+  const request = Promise.withResolvers<LoadResult>()
+  triggerLoad.mockReturnValue(request.promise)
 
   Observer.current.intersect()
   const next = new LoaderState({ initiallyLoaded: true })
@@ -188,6 +189,9 @@ it("keeps a replacement controller's server data when its key changes too", asyn
   props.resetKey = 2
   await tick()
   expect(triggerLoad.mock.calls[0][1].aborted).toBe(true)
+  request.resolve(LoadResult.loaded)
+  await tick()
+  expect(triggerLoad.mock.calls[0][0].hasResults).toBe(false)
   expect(next.resetVersion).toBe(0)
   expect(document.body.textContent).toContain("No more data")
   props.resetKey = 3

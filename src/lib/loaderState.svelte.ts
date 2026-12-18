@@ -10,12 +10,30 @@ export const STATUS = {
   ERROR: "ERROR"
 } as const
 
+declare const resultBrand: unique symbol
+/** A page outcome returned by a load handler. Use the constants on LoadResult. */
+export type LoadResult = symbol & { readonly [resultBrand]: true }
+
+// Keep outcomes distinct from application data, even across copies of the package.
+export const LoadResult = Object.freeze({
+  /** A successful page. Continue loading as needed. This is also the default. */
+  loaded: Symbol.for("svelte-infinite.loaded") as LoadResult,
+  /** No new items. Stop loading and preserve any previous results. */
+  empty: Symbol.for("svelte-infinite.empty") as LoadResult,
+  /** A nonempty final page. Stop loading and count the new items as results. */
+  complete: Symbol.for("svelte-infinite.complete") as LoadResult
+})
+
 /**
  * Load one page synchronously or asynchronously. Callbacks may omit trailing arguments.
  * @param state The list controller, shared across requests.
  * @param signal Aborted on reset, replacement or unmount. Check it before applying late responses.
+ * @returns A LoadResult or nothing for success. Canceled requests have their results ignored.
  */
-export type LoadHandler = (state: LoaderState, signal: AbortSignal) => void | Promise<void>
+export type LoadHandler = (
+  state: LoaderState,
+  signal: AbortSignal
+) => void | LoadResult | Promise<void | LoadResult>
 
 /** Reactive state for a single list. Create a separate instance for each loader. */
 export class LoaderState {
@@ -159,9 +177,13 @@ export function createRequests(getState: () => LoaderState) {
 
     state.status = STATUS.LOADING
     try {
-      await load(state, controller.signal)
+      const result = await load(state, controller.signal)
       if (!isCurrent()) return
-      if (state.isLoading) state.loaded()
+      if (state.isLoading) {
+        if (result === LoadResult.empty) state.complete()
+        else if (result === LoadResult.complete) state.loaded({ complete: true })
+        else state.loaded()
+      }
       const restoration = afterLoad(isCurrent)
       if (restoration) await restoration
     } catch (error) {

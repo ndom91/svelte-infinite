@@ -35,18 +35,18 @@ Wrap your list in `InfiniteLoader` and give it a function that fetches one page.
 
 ```svelte
 <script lang="ts">
-  import { InfiniteLoader, type LoadHandler } from "svelte-infinite"
+  import { InfiniteLoader, LoadResult, type LoadHandler } from "svelte-infinite"
 
   type User = { id: number; name: string }
   const users = $state<User[]>([])
 
-  const loadMore: LoadHandler = async (state, signal) => {
+  const loadMore: LoadHandler = async (_state, signal) => {
     const response = await fetch(`/api/users?skip=${users.length}`, { signal })
     if (!response.ok) throw new Error("Could not load users")
 
     const page: User[] = await response.json()
     if (signal.aborted) return
-    if (!page.length) return state.complete()
+    if (!page.length) return LoadResult.empty
 
     users.push(...page)
   }
@@ -222,8 +222,8 @@ The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes
 
     const page: PageData = await response.json()
     if (signal.aborted) return
-    items = [...items, ...page.items]
     if (!page.items.length) return state.complete()
+    items = [...items, ...page.items]
     state.loaded({ complete: items.length >= page.totalCount })
   }
 </script>
@@ -243,10 +243,33 @@ The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes
 
 `triggerLoad` is the only required prop. Load from an array or cache synchronously, or return a promise for an asynchronous request. Your callback can take both arguments, just the controller, or no arguments.
 
-- **Success** — append or prepend the new items and return normally. The loader marks the page loaded automatically.
-- **End of list** — call `state.complete()` for an empty response. If the page contains the last items, call `state.loaded({ complete: true })` so even a single page shows “No more data”.
+### Load results
+
+Return a `LoadResult` from `triggerLoad` or call a method on the controller. A controller update takes precedence over a returned result.
+
+| Page                             | Return value                   | Controller method                  | What happens                                                                                                                 |
+| -------------------------------- | ------------------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| More items may be available      | `LoadResult.loaded` or nothing | `state.loaded()`                   | The loader is ready for another page.                                                                                        |
+| No new items                     | `LoadResult.empty`             | `state.complete()`                 | Loading stops. The loader shows “No results” for an empty list or “No more data” if a previous page was loaded or preloaded. |
+| The page contains the last items | `LoadResult.complete`          | `state.loaded({ complete: true })` | Loading stops and shows “No more data”, even on the first page.                                                              |
+
+For example, a synchronous handler can reveal cached items in batches without an extra request at the end.
+
+```ts
+import { LoadResult } from "svelte-infinite"
+
+function loadMore() {
+  const page = cachedUsers.slice(users.length, users.length + 20)
+  if (!page.length) return LoadResult.empty
+  users.push(...page)
+  return users.length === cachedUsers.length ? LoadResult.complete : LoadResult.loaded
+}
+```
+
+### Errors and cancellation
+
 - **Failure** — throw or call `state.error(cause)` to pause loading until retry or reset. `state.cause` holds the original value until retry, reset or another status change. The default UI keeps the details private.
-- **Cancellation** — pass `signal` to `fetch`. Resetting, replacing the controller or unmounting aborts the signal. The loader ignores rejections from canceled requests. Check `signal.aborted` before updating items or calling controller methods after an `await`, including in a `catch` block. Requests share the same controller, so a late `state.error()` can affect a newer load.
+- **Cancellation** — pass `signal` to `fetch`. Resetting, replacing the controller or unmounting aborts the signal. The loader ignores returned results and errors from canceled requests. Check `signal.aborted` before updating items or calling controller methods after an `await`, including in a `catch` block. Requests share the same controller, so a late `state.error()` can affect a newer load.
 
 If you handle errors yourself, guard the write like this.
 
@@ -263,7 +286,7 @@ try {
 
 ### TypeScript
 
-**Upgrading from v0.11.0** — Existing async callbacks still work. If your wrapper calls a `LoadHandler` directly, use `await handler(state, signal)` instead of chaining `.then()`. A handler may now return synchronously. The snippet actions `load()` and `retry()` still return `Promise<void>`.
+**Upgrading from v0.11.0** — Existing async callbacks still work. A `LoadHandler` can now return `void | LoadResult | Promise<void | LoadResult>`. If your wrapper calls a handler directly, use `return await handler(state, signal)` to forward the result and handle synchronous returns. Update wrappers that require `Promise<void>` or chain `.then()` directly. The snippet actions `load()` and `retry()` still return `Promise<void>`.
 
 Import `LoadHandler` to infer the controller and signal in a callback. For wrappers and shared settings, use `InfiniteLoaderProps`, `LoadDirection` and `LoadStatus` from the package root.
 
@@ -306,7 +329,7 @@ For top and left loads, the loader tracks a visible keyed item and compensates f
 
 ### Loop protection
 
-By default, five successful automatic loads within two seconds trigger a three-second pause. The loader then checks the target again. This protects against an endpoint that keeps returning empty pages without a call to `complete()`.
+By default, five successful automatic loads within two seconds trigger a three-second pause. The loader then checks the target again. This protects against an endpoint that keeps returning empty pages without signaling the end of the list.
 
 | Prop                   | Default | Purpose                                    |
 | ---------------------- | ------: | ------------------------------------------ |
@@ -324,6 +347,8 @@ For external control, import `LoaderState` from `svelte-infinite`, create one `c
 | `complete()`    | Stop fetching. Show `noResults` before the first successful page or `noData` after it.                            |
 | `error(cause?)` | Enter `ERROR` and offer a retry. The optional cause can be any value.                                             |
 | `reset()`       | Cancel pending work, clear the cooldown and load history, and start a fresh list.                                 |
+
+If a promise resolves to an object with `complete: true`, `.then(state.loaded)` now marks the page as final. Use `.then(() => state.loaded())` to ignore the resolved value.
 
 Read `status` directly or use the reactive getters `isReady`, `isLoading`, `isComplete` and `isError`. They reflect the matching status. A callback can call `loaded()` before it settles, so use the snippet’s `disabled` argument to decide whether a button is available.
 
