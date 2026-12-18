@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest"
 import { createRawSnippet, flushSync, tick } from "svelte"
-import { LoaderState } from "./index.js"
+import { LoaderState, LoadResult } from "./index.js"
 import { Observer } from "../test/observer"
 import { renderLoader } from "../test/loader.svelte.js"
 
@@ -22,6 +22,47 @@ it("keeps a private controller across pages and isolates it from other loaders",
   Observer.forTarget(b).intersect()
   await tick()
   expect(second.triggerLoad.mock.calls[0][0]).not.toBe(state)
+})
+
+it.each([false, true])(
+  "keeps the private controller's final page when rows appear (after reset %s)",
+  async (reset) => {
+    const { props, triggerLoad } = renderLoader({
+      loaderState: undefined,
+      initiallyLoaded: reset,
+      resetKey: "first"
+    })
+    if (reset) {
+      props.resetKey = "second"
+      props.initiallyLoaded = false
+      flushSync()
+    }
+    triggerLoad.mockImplementationOnce(() => {
+      props.initiallyLoaded = true
+      return LoadResult.complete
+    })
+    Observer.current.intersect()
+    expect(triggerLoad.mock.calls[0][0].hasResults).toBe(false)
+    await tick()
+    Observer.current.intersect()
+    expect(triggerLoad).toHaveBeenCalledOnce()
+    expect(document.body.textContent).toContain("No more data")
+  }
+)
+
+it("keeps an in-flight private request when initiallyLoaded changes", async () => {
+  const { props, triggerLoad } = renderLoader({ loaderState: undefined, initiallyLoaded: false })
+  const page = Promise.withResolvers<void>()
+  triggerLoad.mockReturnValueOnce(page.promise)
+  Observer.current.intersect()
+  const [state, signal] = triggerLoad.mock.calls[0]
+  props.initiallyLoaded = true
+  flushSync()
+  expect(signal.aborted).toBe(false)
+  expect(state.isPending).toBe(true)
+  page.resolve()
+  await tick()
+  expect(state.canLoad).toBe(true)
 })
 
 it("counts preloaded rows for the initial query only", async () => {

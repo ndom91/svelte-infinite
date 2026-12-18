@@ -66,7 +66,7 @@ pnpm test:compat
 
 After building, `pnpm size` measures the minified client bundle with built-in CSS and excludes the Svelte runtime. CI reports the result in the job summary and fails above 4.5 KiB gzipped. Review size changes before adjusting the budget in [scripts/size.mjs](scripts/size.mjs).
 
-The compatibility check installs the packed library in temporary npm projects with Svelte 5.29.0 and the latest Svelte 5 allowed by npm. It checks TypeScript declarations, server rendering, hydration and retries without SvelteKit. CI tests the exact tarball prepared for publication. Run it after building, or pass an existing tarball to `pnpm test:compat`.
+The compatibility check installs the packed library in temporary npm projects with Svelte 5.29.0 and the latest Svelte 5 allowed by npm. It checks TypeScript declarations, server rendering, hydration, automatic loading and retries without SvelteKit. CI tests the exact tarball prepared for publication. Run it after building, or pass an existing tarball to `pnpm test:compat`.
 
 The build also packages the library and runs publint. For packaging changes,
 inspect `npm pack --dry-run --ignore-scripts` for missing exports or included tests.

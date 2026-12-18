@@ -1,5 +1,4 @@
 import { hydrate } from "svelte"
-import { InfiniteLoader } from "svelte-infinite"
-import { props } from "./props.ts"
+import App from "./App.svelte"
 
-hydrate(InfiniteLoader, { target: document.body, props, recover: false })
+hydrate(App, { target: document.body, recover: false })

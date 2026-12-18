@@ -474,7 +474,7 @@ The browser tests start the built demo on port 4173 and use controlled responses
 
 After building, `pnpm size` measures the minified client bundle with built-in CSS and excludes the Svelte runtime. CI reports the result in the job summary and fails above 4.5 KiB gzipped.
 
-The compatibility check installs the packed library in temporary npm projects with Svelte 5.29.0 and the latest Svelte 5 allowed by npm. It checks TypeScript declarations, server rendering, hydration and retries without SvelteKit. CI tests the exact tarball prepared for publication. Local npm release-age settings can select a slightly older version.
+The compatibility check installs the packed library in temporary npm projects with Svelte 5.29.0 and the latest Svelte 5 allowed by npm. It checks TypeScript declarations, server rendering, hydration, automatic loading and retries without SvelteKit. CI tests the exact tarball prepared for publication. Local npm release-age settings can select a slightly older version.
 
 [Report a bug](https://github.com/ndom91/svelte-infinite/issues/new) · [Browse issues](https://github.com/ndom91/svelte-infinite/issues) · [Migration guide for v0.5.0](https://github.com/ndom91/svelte-infinite/pull/12)
 

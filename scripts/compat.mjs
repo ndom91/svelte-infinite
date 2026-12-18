@@ -64,11 +64,13 @@ async function check(version, tarball) {
     page.on("pageerror", (error) => errors.push(error.message))
     await page.setContent(`<!doctype html><body>${body}</body>`)
     await page.addScriptTag({ type: "module", content: client })
+    await page.getByText("No more data").waitFor()
+    assert.equal(await page.locator("p").innerText(), "Rows loaded: 1")
     await page.getByRole("button", { name: "Load more" }).click()
     await page.getByRole("button", { name: "Try again" }).click()
     await page.getByText("Finished").waitFor()
     assert.deepEqual(errors, [])
-    console.log(`Svelte ${installed} passed types, SSR, hydration and retry`)
+    console.log(`Svelte ${installed} passed types, SSR, hydration, automatic loading and retry`)
   } finally {
     await browser.close()
   }
