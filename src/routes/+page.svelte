@@ -23,8 +23,8 @@
     const { items, totalCount }: PageData = await response.json()
     if (signal.aborted) return
     allItems = [...allItems, ...items]
+    if (items.length) state.loaded()
     if (!items.length || allItems.length >= totalCount) state.complete()
-    else state.loaded()
   }
 </script>
 

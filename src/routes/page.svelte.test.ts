@@ -3,6 +3,29 @@ import { flushSync, mount, unmount } from "svelte"
 import Page from "./+page.svelte"
 import { Observer } from "../test/observer"
 
+it("shows the end of the list when one client page supplies all the rows", async () => {
+  vi.stubGlobal("IntersectionObserver", Observer)
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(Response.json({ items: [{ id: 1, body: "Only item" }], totalCount: 1 }))
+  )
+  const component = mount(Page, {
+    target: document.body,
+    props: { data: { items: [], totalCount: 1 }, params: {}, form: null }
+  })
+  try {
+    flushSync()
+    Observer.current.intersect()
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Only item"))
+    expect(document.body.textContent).toContain("No more data")
+  } finally {
+    await unmount(component)
+    vi.unstubAllGlobals()
+  }
+})
+
 it("retries at the SSR offset and completes after the final item", async () => {
   vi.stubGlobal("IntersectionObserver", Observer)
   const fetchPage = vi
