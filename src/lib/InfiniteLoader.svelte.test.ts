@@ -202,7 +202,7 @@ it("offers a manual retry on rejection and stops observing on completion until r
 })
 
 it("accepts a synchronous callback without starting overlapping loads", async () => {
-  const { triggerLoad, loaderState } = renderLoader({ loopMaxCalls: 1 })
+  const { triggerLoad, loaderState } = renderLoader({ loopProtection: { maxCalls: 1 } })
   triggerLoad.mockImplementation(() => {})
   const observer = Observer.current
   observer.intersect()

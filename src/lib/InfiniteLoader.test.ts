@@ -38,6 +38,9 @@ it("exports the component and controller types from the package entry point", ()
   expectTypeOf<InfiniteLoaderProps["loopProtection"]>().toEqualTypeOf<
     LoopProtectionOptions | false | undefined
   >()
+  expectTypeOf<
+    Extract<keyof InfiniteLoaderProps, "loopMaxCalls" | "loopTimeout" | "loopDetectionTimeout">
+  >().toBeNever()
   expectTypeOf<LoaderState["load"]>().toEqualTypeOf<() => Promise<void>>()
   expectTypeOf<LoaderState["retry"]>().toEqualTypeOf<() => Promise<void>>()
   expectTypeOf<LoadDirection>().toEqualTypeOf<"top" | "right" | "bottom" | "left">()

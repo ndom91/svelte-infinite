@@ -54,7 +54,10 @@ it("keeps accessible defaults for blank messages and prioritizes snippets", asyn
 
 it("uses custom cooldown text without changing the pause", async () => {
   vi.useFakeTimers()
-  const { loaderState } = renderLoader({ messages: { coolingOff: "Pausing" }, loopMaxCalls: 1 })
+  const { loaderState } = renderLoader({
+    messages: { coolingOff: "Pausing" },
+    loopProtection: { maxCalls: 1 }
+  })
   await loaderState.load()
   expect(document.body.textContent).toContain("Pausing")
   expect(loaderState.canLoad).toBe(false)

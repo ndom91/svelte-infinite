@@ -6,7 +6,7 @@
     createRequests,
     type LoadHandler
   } from "./loaderState.svelte.js"
-  import { createLoopGuard } from "./loopGuard.svelte.js"
+  import { createLoopGuard, type LoopProtectionOptions } from "./loopGuard.svelte.js"
   import { directions, findScrollContainer, loadingMargin, trackPosition } from "./scroll.js"
 
   type InfiniteLoaderProps = {
@@ -39,35 +39,8 @@
     resetKey?: unknown
     /** Load one page synchronously or asynchronously. Return a LoadResult or update the controller. Throw to offer a retry. */
     triggerLoad: LoadHandler
-    /** Configure automatic loop protection. Pass false to disable it. Supplied fields override the individual loop props. */
-    loopProtection?:
-      | false
-      | {
-          /** Successful loads that trigger a pause. Defaults to 5. */
-          maxCalls?: number
-          /** Rolling window in milliseconds. Defaults to 2000. */
-          windowMs?: number
-          /** Pause in milliseconds before rechecking the target. Defaults to 3000. */
-          cooldownMs?: number
-        }
-    /**
-     * Milliseconds to pause before checking the target again after a loop.
-     * @deprecated Use loopProtection.cooldownMs.
-     * @default 3000
-     */
-    loopTimeout?: number
-    /**
-     * Rolling window in milliseconds for counting successful automatic loads.
-     * @deprecated Use loopProtection.windowMs.
-     * @default 2000
-     */
-    loopDetectionTimeout?: number
-    /**
-     * Number of successful automatic loads in the window that triggers a pause.
-     * @deprecated Use loopProtection.maxCalls.
-     * @default 5
-     */
-    loopMaxCalls?: number
+    /** Configure automatic loop protection. Pass false to disable it. */
+    loopProtection?: false | LoopProtectionOptions
     /** Native observer settings. The nearest scroll container is detected unless root is set. Use null for the viewport. */
     intersectionOptions?: IntersectionObserverInit
     /** One controller per list. Omit to use a private instance passed to triggerLoad. */
@@ -123,9 +96,6 @@
     resetKey,
     triggerLoad,
     loopProtection,
-    loopTimeout = 3000,
-    loopDetectionTimeout = 2000,
-    loopMaxCalls = 5,
     intersectionOptions = {},
     initiallyLoaded = false,
     loaderState = new LoaderState({ initiallyLoaded }),
@@ -204,12 +174,7 @@
       triggerLoad,
       (isCurrent) => {
         if (guard && guard === loop && loaderState.isReady) {
-          const limits = loopProtection || {}
-          guard.record(
-            limits.maxCalls ?? loopMaxCalls,
-            limits.windowMs ?? loopDetectionTimeout,
-            limits.cooldownMs ?? loopTimeout
-          )
+          guard.record(loopProtection || {})
         }
         if (!position || loaderState.isError) return
         return tick().then(() => {

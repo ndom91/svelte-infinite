@@ -6,7 +6,10 @@ import { renderLoader } from "../test/loader.svelte.js"
 
 it("loads one page per manual click without an observer or a cooldown", async () => {
   vi.stubGlobal("IntersectionObserver", undefined)
-  const { triggerLoad, loaderState } = renderLoader({ manual: true, loopMaxCalls: 1 })
+  const { triggerLoad, loaderState } = renderLoader({
+    manual: true,
+    loopProtection: { maxCalls: 1 }
+  })
   expect(triggerLoad).not.toHaveBeenCalled()
   const button = document.querySelector("button")!
   expect(button.textContent).toContain("Load more")
@@ -352,7 +355,11 @@ it("keeps a new programmatic load pending when the old request settles after res
 
 it("updates external controls as a cooldown starts, expires or resets", async () => {
   vi.useFakeTimers()
-  const { loaderState: state, triggerLoad, destroy } = renderLoader({ loopMaxCalls: 1 })
+  const {
+    loaderState: state,
+    triggerLoad,
+    destroy
+  } = renderLoader({ loopProtection: { maxCalls: 1 } })
   await state.load()
   expect(state.isCoolingOff).toBe(true)
   expect(state.canLoad).toBe(false)

@@ -1,3 +1,13 @@
+/** Settings for automatic loop detection and cooldowns. */
+export type LoopProtectionOptions = {
+  /** Successful loads that trigger a pause. Defaults to 5. */
+  maxCalls?: number
+  /** Rolling window in milliseconds. Defaults to 2000. */
+  windowMs?: number
+  /** Pause in milliseconds before rechecking the target. Defaults to 3000. */
+  cooldownMs?: number
+}
+
 // Each automatic controller version gets its own rolling window and timer.
 export function createLoopGuard() {
   let times: number[] = []
@@ -8,7 +18,7 @@ export function createLoopGuard() {
     get coolingOff() {
       return coolingOff
     },
-    record(maxCalls: number, windowMs: number, cooldownMs: number) {
+    record({ maxCalls = 5, windowMs = 2000, cooldownMs = 3000 }: LoopProtectionOptions) {
       const now = performance.now()
       times = times.filter((time) => now - time < windowMs)
       times.push(now)

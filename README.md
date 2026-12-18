@@ -338,13 +338,13 @@ By default, five successful automatic loads within two seconds trigger a three-s
 
 Set any subset of the following options with `loopProtection={{ maxCalls: 3, windowMs: 2000, cooldownMs: 5000 }}`. Use the exported `LoopProtectionOptions` type for shared settings.
 
-| Option       | Default | Purpose                                    | Previous prop          |
-| ------------ | ------: | ------------------------------------------ | ---------------------- |
-| `maxCalls`   |     `5` | Successful loads needed to trigger a pause | `loopMaxCalls`         |
-| `windowMs`   |  `2000` | Rolling time window in milliseconds        | `loopDetectionTimeout` |
-| `cooldownMs` |  `3000` | Pause duration in milliseconds             | `loopTimeout`          |
+| Option       | Default | Purpose                                    |
+| ------------ | ------: | ------------------------------------------ |
+| `maxCalls`   |     `5` | Successful loads needed to trigger a pause |
+| `windowMs`   |  `2000` | Rolling time window in milliseconds        |
+| `cooldownMs` |  `3000` | Pause duration in milliseconds             |
 
-The previous props are deprecated but still work. Each grouped option takes precedence over its corresponding prop. Changes apply to the next successful load and leave an active cooldown intact.
+Changes apply to the next successful load and leave an active cooldown intact.
 
 `loopProtection={false}` clears the cooldown and history but keeps automatic loading active. Only disable protection if your handler reliably signals the end of the list. A visible target can otherwise trigger requests indefinitely. Manual mode always skips loop protection.
 
