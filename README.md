@@ -365,7 +365,7 @@ Both `load()` and `retry()` return `Promise<void>`. They share the built-in cont
 
 If a promise resolves to an object with `complete: true`, `.then(state.loaded)` now marks the page as final. Use `.then(() => state.loaded())` to ignore the resolved value.
 
-Read `status` directly or use the reactive getters `isReady`, `isLoading`, `isComplete` and `isError`. They reflect the matching status. `isPending` stays true until the request finishes or is canceled, even if the handler calls `loaded()` or `error()` early. `isCoolingOff` tracks automatic loop protection pauses.
+Read the current state from the read-only `status` property or use the reactive getters `isReady`, `isLoading`, `isComplete` and `isError`. They reflect the matching status. `isPending` stays true until the request finishes or is canceled, even if the handler calls `loaded()` or `error()` early. `isCoolingOff` tracks automatic loop protection pauses.
 
 For controls outside the loader, use `canLoad` and `canRetry`. Both are reactive and start out false during server rendering. This example uses the [quick start](#quick-start) script with an imported `LoaderState` and `const loaderState = new LoaderState()`.
 

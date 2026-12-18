@@ -57,6 +57,9 @@ export type LoadHandler = (
   signal: AbortSignal
 ) => void | LoadResult | Promise<void | LoadResult>
 
+// Only the request manager can start loading or cancel without resetting history.
+let setRequestStatus: (state: LoaderState, status: "READY" | "LOADING") => void
+
 /** Reactive state for a single list. Create a separate instance for each loader. */
 export class LoaderState {
   #resetVersion = $state(0)
@@ -65,11 +68,16 @@ export class LoaderState {
   #status = $state<keyof typeof STATUS>(STATUS.READY)
   #cause = $state.raw<unknown>()
 
-  /** Current loading status. Prefer the controller methods to transition between states. */
+  static {
+    setRequestStatus = (state, status) => state.#setStatus(status)
+  }
+
+  /** Read-only loading status. Use the controller methods to transition between states. */
   get status() {
     return this.#status
   }
-  set status(value: keyof typeof STATUS) {
+
+  #setStatus(value: keyof typeof STATUS) {
     this.#status = value
     // A teardown can see the previous reactive status during a same-batch unmount.
     const request = requests.get(this)
@@ -158,19 +166,19 @@ export class LoaderState {
     (options: { complete: boolean }): void
   } = (options?: { complete: boolean }) => {
     this.isFirstLoad = false
-    this.status = options?.complete === true ? STATUS.COMPLETE : STATUS.READY
+    this.#setStatus(options?.complete === true ? STATUS.COMPLETE : STATUS.READY)
   }
 
   /** Stop loading without marking a new page successful. Preserves earlier results. */
   complete = () => {
-    this.status = STATUS.COMPLETE
+    this.#setStatus(STATUS.COMPLETE)
   }
 
   /** Abort pending work and start a fresh list. Clear your own items and cursor separately. */
   reset = () => {
     this.#resetVersion = untrack(() => this.#resetVersion) + 1
     this.isFirstLoad = true
-    this.status = STATUS.READY
+    this.#setStatus(STATUS.READY)
     const cancel = requests.get(this)?.cancel
     if (cancel) untrack(cancel)
   }
@@ -178,7 +186,7 @@ export class LoaderState {
   /** Pause loading and optionally provide a cause to the error snippet. */
   error = (cause?: unknown) => {
     this.#cause = cause
-    this.status = STATUS.ERROR
+    this.#setStatus(STATUS.ERROR)
   }
 }
 
@@ -230,12 +238,12 @@ export function createRequests(getState: () => LoaderState) {
       const clearLoading = request.loading && requests.get(state) === request
       finish()
       if (clearLoading) {
-        state.status = STATUS.READY
+        setRequestStatus(state, STATUS.READY)
       }
       controller.abort()
     }
 
-    state.status = STATUS.LOADING
+    setRequestStatus(state, STATUS.LOADING)
     try {
       const result = await load(state, controller.signal)
       if (!isCurrent()) return

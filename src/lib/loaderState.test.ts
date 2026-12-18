@@ -13,12 +13,18 @@ describe("LoaderState", () => {
     expect(state.status).toBe(STATUS.READY)
   })
 
-  it.each(["READY", "LOADING", "COMPLETE", "ERROR"] as const)(
+  it("prevents direct status writes", () => {
+    expect(Reflect.set(state, "status", STATUS.LOADING)).toBe(false)
+    expect(state.isReady).toBe(true)
+  })
+
+  it.each(["READY", "COMPLETE", "ERROR"] as const)(
     "reflects %s in the status getters",
     (status) => {
-      state.status = status
+      if (status === "COMPLETE") state.complete()
+      if (status === "ERROR") state.error()
       expect(state.isReady).toBe(status === "READY")
-      expect(state.isLoading).toBe(status === "LOADING")
+      expect(state.isLoading).toBe(false)
       expect(state.isComplete).toBe(status === "COMPLETE")
       expect(state.isError).toBe(status === "ERROR")
     }
@@ -70,7 +76,7 @@ describe("LoaderState", () => {
     })
 
     it("sets status to READY", () => {
-      state.status = STATUS.ERROR
+      state.error()
       state.loaded()
 
       expect(state.status).toBe(STATUS.READY)
@@ -92,7 +98,6 @@ describe("LoaderState", () => {
     })
 
     it("sets status to COMPLETE", () => {
-      state.status = STATUS.LOADING
       state.complete()
 
       expect(state.status).toBe(STATUS.COMPLETE)
@@ -108,7 +113,7 @@ describe("LoaderState", () => {
     })
 
     it("sets status to READY", () => {
-      state.status = STATUS.ERROR
+      state.error()
       state.reset()
 
       expect(state.status).toBe(STATUS.READY)
@@ -134,7 +139,6 @@ describe("LoaderState", () => {
     })
 
     it("sets status to ERROR", () => {
-      state.status = STATUS.LOADING
       state.error()
 
       expect(state.status).toBe(STATUS.ERROR)

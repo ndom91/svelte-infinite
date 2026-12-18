@@ -13,3 +13,9 @@ export const props: InfiniteLoaderProps = {
     return LoadResult.complete
   }
 }
+
+// Check the declarations shipped in the tarball without changing the running example.
+export function checkController(state: LoaderState) {
+  // @ts-expect-error Only the loader can enter LOADING.
+  state.status = "LOADING"
+}
