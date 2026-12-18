@@ -1,13 +1,16 @@
+<script module lang="ts">
+  const colors = ["#ff3e00", "#ffae6b", "#ffdc72", "#08b7aa", "#3474ed", "#7848db", "#fa76bc"]
+</script>
+
 <script lang="ts">
   import { AvatarMarble } from "svelte-boring-avatars"
   import type { PageData } from "../$types"
 
   const { user, chat, cards }: { user: PageData["items"][number]; chat: boolean; cards: boolean } =
     $props()
-  const colors = ["#ff3e00", "#ffae6b", "#ffdc72", "#08b7aa", "#3474ed", "#7848db", "#fa76bc"]
 </script>
 
-<article class:chat class:cards>
+<article class:chat class:cards class:outgoing={chat && user.id % 2 === 0}>
   <div class="avatar" aria-hidden="true">
     <AvatarMarble name={String(user.id)} size={72} {colors} />
   </div>
@@ -82,10 +85,10 @@
     padding: 0.625rem 1rem;
     font-size: 1rem;
   }
-  .chat:nth-of-type(even) {
+  .chat.outgoing {
     flex-direction: row-reverse;
   }
-  .chat:nth-of-type(even) p {
+  .chat.outgoing p {
     background: #fff0e9;
     border-radius: 1rem 1rem 0.25rem 1rem;
   }

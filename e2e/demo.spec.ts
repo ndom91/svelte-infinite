@@ -33,10 +33,12 @@ for (const anchoring of ["auto", "none"]) {
   test(`keeps a visible message in place as older messages arrive (overflow-anchor: ${anchoring})`, async ({
     page
   }) => {
+    // An odd page size also catches bubbles changing sides based on row index.
+    const items = nextPage.items.slice(0, 19)
     const response = Promise.withResolvers<void>()
     await page.route(api, async (route) => {
       await response.promise
-      await route.fulfill({ json: nextPage })
+      await route.fulfill({ json: { ...nextPage, items } })
     })
     await page.getByRole("button", { name: "Chat" }).click()
     const chat = list(page)
@@ -56,12 +58,14 @@ for (const anchoring of ["auto", "none"]) {
         })
     )
     await expect(message).toBeInViewport()
-    const before = (await message.boundingBox())!.y
+    const before = (await message.locator("p").boundingBox())!
     response.resolve()
-    await expect(chat.getByRole("article")).toHaveCount(40)
-    const same = chat.getByRole("article").nth(24)
+    await expect(chat.getByRole("article")).toHaveCount(20 + items.length)
+    const same = chat.getByRole("article").nth(4 + items.length)
     expect(await same.innerText()).toBe(text)
-    await expect.poll(async () => Math.abs((await same.boundingBox())!.y - before)).toBeLessThan(1)
+    const after = (await same.locator("p").boundingBox())!
+    expect(after.x).toBe(before.x)
+    expect(Math.abs(after.y - before.y)).toBeLessThan(1)
   })
 }
 
