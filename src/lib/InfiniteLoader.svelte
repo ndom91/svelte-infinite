@@ -7,36 +7,73 @@
   type InfiniteLoaderProps = {
     /** Classes for the wrapper, or the target when used standalone. */
     class?: string
-    /** Append at the bottom or right, or prepend at the top or left. */
+    /**
+     * Append at the bottom or right, or prepend at the top or left.
+     * @default "bottom"
+     */
     direction?: keyof typeof directions
-    /** Pixels to preload at the loading edge. An explicit rootMargin takes precedence. */
+    /**
+     * Start loading this many pixels before the active edge. Use 0 to wait for intersection.
+     * An explicit intersectionOptions.rootMargin takes precedence.
+     * @default 200
+     */
     distance?: number
-    /** Pause new requests and retries without canceling a pending load. */
+    /**
+     * Pause new loads and retries while letting pending work finish.
+     * @default false
+     */
     disabled?: boolean
-    /** Render a load button instead of observing the scroll position. */
+    /**
+     * Load one page per click, including the first. Skips observation and loop detection.
+     * @default false
+     */
     manual?: boolean
+    /** Custom manual control. Use load as the click handler and forward disabled to the button. */
     loadButton?: Snippet<[load: () => Promise<void>, disabled: boolean]>
-    /** Changing this value resets a reused controller. A new controller keeps its own state. */
+    /** A change by Object.is resets a reused controller. A new controller keeps its own state. */
     resetKey?: unknown
-    /** Receives the controller and a signal aborted on reset, replacement or unmount. */
+    /** Fetch one page. Resolve for success, call state.complete() at the end, or throw to offer a retry. */
     triggerLoad: LoadHandler
+    /**
+     * Milliseconds to pause before checking the target again after a loop.
+     * @default 3000
+     */
     loopTimeout?: number
+    /**
+     * Rolling window in milliseconds for counting successful automatic loads.
+     * @default 2000
+     */
     loopDetectionTimeout?: number
+    /**
+     * Number of successful automatic loads in the window that triggers a pause.
+     * @default 5
+     */
     loopMaxCalls?: number
-    /** Detects the nearest scroll container. Set root to null to use the viewport. */
+    /** Native observer settings. The nearest scroll container is detected unless root is set. Use null for the viewport. */
     intersectionOptions?: IntersectionObserverInit
-    /** Omit to use a private controller for this component. */
+    /** One controller per list. Omit to use a private instance passed to triggerLoad. */
     loaderState?: LoaderState
-    /** Seed the private controller when the list already contains rows on mount. */
+    /**
+     * Mark the private controller as having existing rows on mount. An explicit controller supplies its own state.
+     * @default false
+     */
     initiallyLoaded?: boolean
-    /** Omit to render just the target and status UI next to your list. */
+    /** List content. Omit to render just the target and status UI next to your list. */
     children?: Snippet
+    /** Replaces the default spinner and loading text while loading. */
     loading?: Snippet
+    /** Shown when loading completes without any successful or preloaded page. */
     noResults?: Snippet
+    /** Shown when loading completes after a successful or preloaded page. */
     noData?: Snippet
+    /** Shown while automatic loading pauses after reaching loopMaxCalls. */
     coolingOff?: Snippet
-    /** Retry is unavailable while disabled or the previous callback is still settling. */
+    /** Call retry to try again, forward disabled to your button and narrow the optional failure cause before displaying it. */
     error?: Snippet<[retry: () => Promise<void>, disabled: boolean, cause: unknown]>
+    /**
+     * Omit built-in styles and the decorative spinner. Class names and snippets are preserved.
+     * @default false
+     */
     unstyled?: boolean
   }
 

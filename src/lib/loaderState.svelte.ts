@@ -10,14 +10,22 @@ export const STATUS = {
   ERROR: "ERROR"
 } as const
 
+/**
+ * Fetch a single page for the active controller. Callbacks may omit either trailing argument.
+ * @param state The list controller, shared across requests.
+ * @param signal Aborted on reset, replacement or unmount. Check it before applying late responses.
+ */
 export type LoadHandler = (state: LoaderState, signal: AbortSignal) => Promise<void>
 
+/** Reactive state for a single list. Create a separate instance for each loader. */
 export class LoaderState {
   #resetVersion = $state(0)
+  /** True until the first successful page, unless initialized with preloaded rows. */
   isFirstLoad = $state(true)
   #status = $state<keyof typeof STATUS>(STATUS.READY)
   #cause = $state.raw<unknown>()
 
+  /** Current loading status. Prefer the controller methods to transition between states. */
   get status() {
     return this.#status
   }
@@ -31,14 +39,17 @@ export class LoaderState {
     return this.status === STATUS.READY
   }
 
+  /** True while the controller reports LOADING. */
   get isLoading() {
     return this.status === STATUS.LOADING
   }
 
+  /** True when the end of the list has been reached. */
   get isComplete() {
     return this.status === STATUS.COMPLETE
   }
 
+  /** True while waiting for retry or reset after a failure. */
   get isError() {
     return this.status === STATUS.ERROR
   }
@@ -53,6 +64,7 @@ export class LoaderState {
     return this.#cause
   }
 
+  /** Set initiallyLoaded to true for preloaded rows. It defaults to false and resets clear it. */
   constructor({ initiallyLoaded = false } = {}) {
     this.isFirstLoad = !initiallyLoaded
   }
@@ -62,13 +74,18 @@ export class LoaderState {
     return this.#resetVersion
   }
 
+  /** Mark a page as successful. Normally called automatically when triggerLoad resolves. */
   loaded = () => {
     if (this.isFirstLoad) this.isFirstLoad = false
     this.status = STATUS.READY
   }
+
+  /** Stop loading. For a nonempty first and final page, call loaded() before complete(). */
   complete = () => {
     this.status = STATUS.COMPLETE
   }
+
+  /** Abort pending work and start a fresh list. Clear your own items and cursor separately. */
   reset = () => {
     this.#resetVersion = untrack(() => this.#resetVersion) + 1
     this.isFirstLoad = true
@@ -76,6 +93,7 @@ export class LoaderState {
     const cancel = cancelOnReset.get(this)
     if (cancel) untrack(cancel)
   }
+
   /** Pause loading and optionally provide a cause to the error snippet. */
   error = (cause?: unknown) => {
     this.#cause = cause

@@ -5,6 +5,12 @@ import { LoaderState } from "./loaderState.svelte.js"
 export { InfiniteLoader, LoaderState }
 
 export type { LoadHandler } from "./loaderState.svelte.js"
+
+/** All props and snippets accepted by InfiniteLoader. */
 export type InfiniteLoaderProps = ComponentProps<typeof InfiniteLoader>
+
+/** Edge of the list that triggers loading. */
 export type LoadDirection = NonNullable<InfiniteLoaderProps["direction"]>
+
+/** Possible values of LoaderState.status. */
 export type LoadStatus = LoaderState["status"]
