@@ -62,3 +62,12 @@ it("uses custom cooldown text without changing the pause", async () => {
   expect(document.body.textContent).toContain("Pausing")
   expect(loaderState.canLoad).toBe(false)
 })
+
+it("trims reactive overrides and restores defaults when they become blank", () => {
+  const { props } = renderLoader({ manual: true, messages: { loadMore: "  Continue  " } })
+  const button = document.querySelector("button")!
+  expect(button.textContent).toBe("Continue")
+  props.messages!.loadMore = "  "
+  flushSync()
+  expect(button.textContent).toBe("Load more")
+})

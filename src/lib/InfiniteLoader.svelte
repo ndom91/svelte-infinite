@@ -1,3 +1,17 @@
+<script module lang="ts">
+  import type { LoaderMessages } from "./types.js"
+
+  const defaults: Required<LoaderMessages> = {
+    loading: "Loading...",
+    noResults: "No results",
+    noData: "No more data",
+    coolingOff: "Potential loop detected, please wait.",
+    error: "Oops, something went wrong",
+    retry: "Retry",
+    loadMore: "Load more"
+  }
+</script>
+
 <script lang="ts">
   import { tick, untrack } from "svelte"
   import { LoaderState, connectLoader, createRequests } from "./loaderState.svelte.js"
@@ -28,6 +42,10 @@
     error: errorSnippet,
     unstyled = false
   }: InfiniteLoaderProps = $props()
+
+  function message(key: keyof LoaderMessages) {
+    return messages[key]?.trim() || defaults[key]
+  }
 
   let targetNode: HTMLDivElement
   let defaultButton = $state<HTMLButtonElement>()
@@ -178,27 +196,27 @@
           {#if !unstyled}
             <span class="infinite-spinner" aria-hidden="true"></span>
           {/if}
-          {messages.loading?.trim() || "Loading..."}
+          {message("loading")}
         </div>
       {/if}
     {:else if loaderState.isComplete && !loaderState.hasResults}
       {#if noResultsSnippet}
         {@render noResultsSnippet()}
       {:else}
-        <div class="infinite-no-results">{messages.noResults?.trim() || "No results"}</div>
+        <div class="infinite-no-results">{message("noResults")}</div>
       {/if}
     {:else if loaderState.isComplete}
       {#if noDataSnippet}
         {@render noDataSnippet()}
       {:else}
-        <div class="infinite-no-data">{messages.noData?.trim() || "No more data"}</div>
+        <div class="infinite-no-data">{message("noData")}</div>
       {/if}
     {:else if loop?.coolingOff && !loaderState.isError}
       {#if coolingOffSnippet}
         {@render coolingOffSnippet()}
       {:else}
         <div class="infinite-cooling-off">
-          {messages.coolingOff?.trim() || "Potential loop detected, please wait."}
+          {message("coolingOff")}
         </div>
       {/if}
     {:else if loaderState.isError}
@@ -207,7 +225,7 @@
       {:else}
         <div class="infinite-error" role="alert">
           <div class="infinite-error__label">
-            {messages.error?.trim() || "Oops, something went wrong"}
+            {message("error")}
           </div>
           <button
             class="infinite-error__btn"
@@ -216,7 +234,7 @@
             onclick={activateButton}
             type="button"
           >
-            {messages.retry?.trim() || "Retry"}
+            {message("retry")}
           </button>
         </div>
       {/if}
@@ -231,7 +249,7 @@
           bind:this={defaultButton}
           onclick={activateButton}
         >
-          {messages.loadMore?.trim() || "Load more"}
+          {message("loadMore")}
         </button>
       {/if}
     {/if}
