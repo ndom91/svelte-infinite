@@ -71,7 +71,7 @@
       {/each}
     </div>
   {/if}
-  <p>10% of requests fail so you can test retries.</p>
+  <p>Each request has a 5% chance of failure.</p>
   <span>{allItems.length} / {data.totalCount} loaded</span>
 </div>
 

@@ -453,7 +453,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-The [demo](https://github.com/ndom91/svelte-infinite/tree/main/src/routes) delays each API request by one second and intentionally fails 10% of requests so you can test retries.
+The [demo](https://github.com/ndom91/svelte-infinite/tree/main/src/routes) delays each API request by one second. Each request, including retries, has a 5% chance of a simulated failure.
 
 [CI](https://github.com/ndom91/svelte-infinite/actions/workflows/ci.yml) runs on pull requests and pushes to `main`. Run the same checks locally before opening a pull request.
 
