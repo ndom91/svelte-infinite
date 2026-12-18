@@ -43,7 +43,7 @@ Add regression tests for changed behavior. [vite.config.ts](vite.config.ts) sele
 
 - Use `*.svelte.test.ts` for client component tests in jsdom. Reuse [the observer mock](src/test/observer.ts).
 - Use `*.test.ts` for controller, API and server-rendering tests.
-- Run `pnpm test run src/lib/InfiniteLoader.svelte.test.ts` for focused component checks.
+- Run `pnpm test run src/lib/InfiniteLoader.svelte.test.ts` for core component checks or `pnpm test run src/lib/InfiniteLoader` to include controls, requests, scrolling, cooldowns and server rendering. Reuse [the reactive fixture](src/test/loader.svelte.ts) for client tests.
 - Verify layout and scrolling changes in a real browser. jsdom simulates geometry. Check nested containers, both axes and native anchoring where relevant.
 
 For library changes, run the same checks as CI.
