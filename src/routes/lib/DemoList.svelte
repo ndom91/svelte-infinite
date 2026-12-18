@@ -25,13 +25,9 @@
     return state
   })
 
-  const loadMore: LoadHandler = async (state, signal) => {
+  const loadMore: LoadHandler = async (_state, signal) => {
     const response = await fetch(`${resolve("/api/data")}?skip=${allItems.length}`, { signal })
-    if (signal.aborted) return
-    if (!response.ok) {
-      state.error()
-      return
-    }
+    if (!response.ok) throw new Error(`Request failed (${response.status})`)
 
     const { items, totalCount }: PageData = await response.json()
     if (signal.aborted) return
