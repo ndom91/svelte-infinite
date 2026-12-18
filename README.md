@@ -11,7 +11,7 @@
 [![](https://img.shields.io/npm/dm/svelte-infinite?style=for-the-badge&labelColor=black&color=black)](https://npmjs.org/packages/svelte-infinite)
 [![](https://img.shields.io/badge/demo-black?style=for-the-badge&logo=&logoColor=white&labelColor=black&color=black)](https://svelte-5-infinite.vercel.app)
 
-↕️ Load at the top or bottom of a list<br>
+↔️ Load more items at any edge of a vertical or horizontal list<br>
 🔎 Fill short pages automatically with `IntersectionObserver`<br>
 🔄 Reset on filter changes with `resetKey`<br>
 ⏰ Pause rapid requests with configurable loop detection<br>
@@ -116,7 +116,23 @@ A rejected promise or a call to `error()` pauses automatic loading until the use
 
 ### Scroll containers
 
-The loader finds the closest ancestor with `overflow-y: auto` or `scroll`, even before the list is long enough to scroll. Otherwise it uses the viewport. It checks again whenever it starts observing. Set `intersectionOptions={{ root: container }}` to choose a specific ancestor or `intersectionOptions={{ root: null }}` to force the viewport.
+The loader finds the closest ancestor with `auto` or `scroll` overflow on the loading axis (`overflow-y` for vertical lists, `overflow-x` for horizontal lists), even before the list is long enough to scroll. Otherwise it uses the viewport. It checks again whenever it starts observing. Set `intersectionOptions={{ root: container }}` to choose a specific ancestor or `intersectionOptions={{ root: null }}` to force the viewport.
+
+### Horizontal scrolling
+
+Use `direction="right"` to append cards or `direction="left"` to prepend them. Left loading preserves the visible card’s position, just like top loading. Give the outer container a constrained width and horizontal overflow. The built-in wrapper arranges its children in a row.
+
+```svelte
+<div style="overflow-x: auto">
+  <InfiniteLoader direction="right" triggerLoad={loadMore}>
+    {#each users as user (user.id)}
+      <article style="width: 14rem">{user.name}</article>
+    {/each}
+  </InfiniteLoader>
+</div>
+```
+
+In standalone mode, position the target yourself at the chosen edge. With `unstyled`, provide the horizontal layout and target dimensions in your own CSS.
 
 ### Manual loading
 
@@ -268,8 +284,8 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
   - Seeds the private controller once. For an explicit controller use `new LoaderState({ initiallyLoaded: true })`. A reset always starts a fresh list.
 - `triggerLoad: (state: LoaderState, signal: AbortSignal) => Promise<void>` - **required**
   - Receives the active controller and cancellation signal. Resolving the promise marks the page loaded unless you call `complete()` or `error()`. Existing callbacks that take no arguments still work.
-- `direction: "top" | "bottom" = "bottom"` - optional
-  - Places the target before or after the items. Top loading defaults to a `rootMargin` of `"200px 0px 0px 0px"`. An explicit `rootMargin` takes precedence in either direction.
+- `direction: "top" | "bottom" | "left" | "right" = "bottom"` - optional
+  - Places the target before the items for top or left loading and after them for bottom or right loading.
 - `disabled: boolean = false` - optional
   - Pauses observation and blocks manual loads and retries. A request already running can finish. Re-enabling rechecks the target in automatic mode if the controller is ready. Use `reset()` to cancel and start a fresh list.
 - `manual: boolean = false` - optional
@@ -277,7 +293,7 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
 - `resetKey: unknown` - optional
   - Calls `loaderState.reset()` when the key changes according to `Object.is`. Use a stable value such as a search string or tab ID.
 - `intersectionOptions` ([`IntersectionObserverInit`](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options)) - optional
-  - The default `rootMargin` starts fetching 200px before the loading edge reaches the viewport. It is `"0px 0px 200px 0px"` for bottom loading and `"200px 0px 0px 0px"` for top loading. Set `rootMargin: "0px"` to wait until the target is visible.
+  - The default `rootMargin` adds 200px at the chosen edge and zero at the other three edges. An explicit margin takes precedence. Set `rootMargin: "0px"` to wait until the target is visible.
   - Omit `root` to detect the nearest scroll container. An explicit element or `null` overrides detection.
 - `loopTimeout: number = 3000` - optional
   - Length of the cool down period (in milliseconds).

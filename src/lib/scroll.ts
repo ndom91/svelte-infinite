@@ -1,0 +1,67 @@
+export const margins = {
+  top: "200px 0px 0px 0px",
+  right: "0px 200px 0px 0px",
+  bottom: "0px 0px 200px 0px",
+  left: "0px 0px 0px 200px"
+}
+
+export function findScrollContainer(node: Element, horizontal: boolean) {
+  for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+    if (parent === document.body || parent === document.documentElement) break
+    const style = getComputedStyle(parent)
+    const overflow = horizontal ? style.overflowX : style.overflowY
+    const value = overflow || style.overflow.split(" ").at(horizontal ? 0 : -1)
+    if (value === "auto" || value === "scroll") return parent
+  }
+  return null
+}
+
+export function trackPosition(target: Element, scroller: Element | Document, horizontal: boolean) {
+  const root =
+    scroller instanceof Document
+      ? (scroller.scrollingElement ?? scroller.documentElement)
+      : scroller
+  const edge = horizontal ? "left" : "top"
+  const size = horizontal ? "width" : "height"
+  const scroll = horizontal ? "scrollLeft" : "scrollTop"
+  const extent = horizontal ? "scrollWidth" : "scrollHeight"
+  const viewportStart = () =>
+    scroller instanceof Document ? 0 : root.getBoundingClientRect()[edge]
+  const start = viewportStart()
+  const end = start + (horizontal ? root.clientWidth : root.clientHeight)
+
+  // Look inside list containers as well as directly rendered rows.
+  function visibleAnchor(first: Element | null): Element | null {
+    for (let node = first; node; node = node.nextElementSibling) {
+      const rect = node.getBoundingClientRect()
+      if (rect[size] && rect[edge] + rect[size] > start && rect[edge] < end) {
+        return visibleAnchor(node.firstElementChild) ?? node
+      }
+    }
+    return null
+  }
+
+  const anchor = visibleAnchor(target.nextElementSibling)
+  let offset = 0
+  let distanceFromEnd = 0
+  // The reader can keep scrolling while the request is in flight.
+  const savePosition = () => {
+    if (anchor) offset = anchor.getBoundingClientRect()[edge] - viewportStart()
+    distanceFromEnd = root[extent] - root[scroll]
+  }
+  savePosition()
+  scroller.addEventListener("scroll", savePosition)
+
+  return {
+    scroller,
+    stop: () => scroller.removeEventListener("scroll", savePosition),
+    restore() {
+      // Only compensate for movement the browser didn't already handle.
+      if (anchor?.isConnected) {
+        root[scroll] += anchor.getBoundingClientRect()[edge] - viewportStart() - offset
+      } else {
+        root[scroll] = root[extent] - distanceFromEnd
+      }
+    }
+  }
+}

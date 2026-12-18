@@ -1,12 +1,13 @@
 <script lang="ts">
   import { onDestroy, tick, untrack, type Snippet } from "svelte"
   import { STATUS, LoaderState } from "./loaderState.svelte.js"
+  import { findScrollContainer, margins, trackPosition } from "./scroll.js"
 
   type InfiniteLoaderProps = {
     /** Classes for the wrapper, or the target when used standalone. */
     class?: string
-    /** Load at the bottom by default. Use top when prepending older items. */
-    direction?: "top" | "bottom"
+    /** Append at the bottom or right, or prepend at the top or left. */
+    direction?: "top" | "bottom" | "left" | "right"
     /** Pause new requests and retries without canceling a pending load. */
     disabled?: boolean
     /** Render a load button instead of observing the scroll position. */
@@ -76,6 +77,8 @@
   const showLoading = $derived(loaderState.status === STATUS.LOADING)
   const showError = $derived(loaderState.status === STATUS.ERROR)
   const complete = $derived(loaderState.status === STATUS.COMPLETE)
+  const horizontal = $derived(direction === "left" || direction === "right")
+  const prepend = $derived(direction === "top" || direction === "left")
 
   let previousKey = untrack(() => resetKey)
   $effect.pre(() => {
@@ -125,58 +128,9 @@
   }
 
   function resolveRoot(node: Element) {
-    if (intersectionOptions.root !== undefined) return intersectionOptions.root
-    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
-      if (parent === document.body || parent === document.documentElement) break
-      const { overflowY, overflow } = getComputedStyle(parent)
-      const value = overflowY || overflow.split(" ").at(-1)
-      if (value === "auto" || value === "scroll") return parent
-    }
-    return null
-  }
-
-  // Look inside list containers as well as directly rendered rows.
-  function visibleAnchor(start: Element | null, top: number, bottom: number): Element | null {
-    for (let node = start; node; node = node.nextElementSibling) {
-      const rect = node.getBoundingClientRect()
-      if (rect.height && rect.bottom > top && rect.top < bottom) {
-        return visibleAnchor(node.firstElementChild, top, bottom) ?? node
-      }
-    }
-    return null
-  }
-
-  function trackPosition() {
-    const scroller = resolveRoot(targetNode) ?? document
-    const root =
-      scroller instanceof Document
-        ? (scroller.scrollingElement ?? scroller.documentElement)
-        : scroller
-    const viewportTop = () => (scroller instanceof Document ? 0 : root.getBoundingClientRect().top)
-    const top = viewportTop()
-    const anchor = visibleAnchor(targetNode.nextElementSibling, top, top + root.clientHeight)
-    let offset = 0
-    let distanceFromEnd = 0
-    // The reader can keep scrolling while the request is in flight.
-    const savePosition = () => {
-      if (anchor) offset = anchor.getBoundingClientRect().top - viewportTop()
-      distanceFromEnd = root.scrollHeight - root.scrollTop
-    }
-    savePosition()
-    scroller.addEventListener("scroll", savePosition)
-
-    return {
-      stop: () => scroller.removeEventListener("scroll", savePosition),
-      restore() {
-        if (direction !== "top" || scroller !== (resolveRoot(targetNode) ?? document)) return
-        // Only compensate for movement above the reader that the browser didn't handle.
-        if (anchor?.isConnected) {
-          root.scrollTop += anchor.getBoundingClientRect().top - viewportTop() - offset
-        } else {
-          root.scrollTop = root.scrollHeight - distanceFromEnd
-        }
-      }
-    }
+    return intersectionOptions.root === undefined
+      ? findScrollContainer(node, horizontal)
+      : intersectionOptions.root
   }
 
   async function attemptLoad() {
@@ -193,7 +147,10 @@
 
     const version = state.resetVersion
     cancelRequest()
-    const position = direction === "top" ? trackPosition() : undefined
+    const edge = direction
+    const position = prepend
+      ? trackPosition(targetNode, resolveRoot(targetNode) ?? document, horizontal)
+      : undefined
     const controller = new AbortController()
     const current = { state, version, position, controller }
     request = current
@@ -206,7 +163,13 @@
       if (!manual) trackLoad()
       if (position && !showError) {
         await tick()
-        if (isCurrent()) position.restore()
+        if (
+          isCurrent() &&
+          direction === edge &&
+          position.scroller === (resolveRoot(targetNode) ?? document)
+        ) {
+          position.restore()
+        }
       }
     } catch (error) {
       if (!isCurrent()) return
@@ -243,7 +206,7 @@
         }
       },
       {
-        rootMargin: direction === "top" ? "200px 0px 0px 0px" : "0px 0px 200px 0px",
+        rootMargin: margins[direction],
         ...intersectionOptions,
         root: resolveRoot(node)
       }
@@ -263,7 +226,7 @@
     class={[
       "infinite-intersection-target",
       !children && className,
-      { "infinite-loader--unstyled": unstyled }
+      { "infinite-loader--unstyled": unstyled, "infinite-loader--horizontal": horizontal }
     ]}
     aria-busy={showLoading}
     aria-live="polite"
@@ -332,12 +295,18 @@
 {/snippet}
 
 {#if children}
-  <div class={["infinite-loader-wrapper", className, { "infinite-loader--unstyled": unstyled }]}>
-    {#if direction === "top"}
+  <div
+    class={[
+      "infinite-loader-wrapper",
+      className,
+      { "infinite-loader--unstyled": unstyled, "infinite-loader--horizontal": horizontal }
+    ]}
+  >
+    {#if prepend}
       {@render target()}
     {/if}
     {@render children()}
-    {#if direction === "bottom"}
+    {#if !prepend}
       {@render target()}
     {/if}
   </div>
@@ -348,6 +317,16 @@
 <style>
   .infinite-loader-wrapper:where(:not(.infinite-loader--unstyled)) {
     width: 100%;
+
+    &.infinite-loader--horizontal {
+      display: flex;
+      width: max-content;
+      min-width: 100%;
+
+      &:dir(rtl) {
+        flex-direction: row-reverse;
+      }
+    }
   }
 
   .infinite-intersection-target:where(:not(.infinite-loader--unstyled)) {
@@ -358,6 +337,13 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
+
+    &.infinite-loader--horizontal {
+      width: auto;
+      min-width: 1px;
+      flex: none;
+      padding: 0 2rem;
+    }
 
     > :where(.infinite-loading, .infinite-no-results, .infinite-no-data) {
       font-size: 1.5rem;

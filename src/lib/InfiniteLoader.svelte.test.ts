@@ -75,6 +75,59 @@ it("passes the supplied controller to the callback", async () => {
   await unmount(component)
 })
 
+it.each(["left", "right"] as const)(
+  "loads from the %s edge of a horizontal scroller",
+  async (direction) => {
+    const root = document.createElement("section")
+    root.style.overflowX = "auto"
+    root.scrollLeft = 30
+    root.scrollTop = 90
+    document.body.append(root)
+    const width = vi.spyOn(root, "scrollWidth", "get").mockReturnValue(800)
+    const { component, triggerLoad } = renderLoader({ direction }, root)
+    try {
+      const observer = Observer.current
+      const wrapper = root.querySelector(".infinite-loader-wrapper.infinite-loader--horizontal")!
+      const left = direction === "left"
+      expect(observer.options.root).toBe(root)
+      expect(observer.options.rootMargin).toBe(left ? "0px 0px 0px 200px" : "0px 200px 0px 0px")
+      expect(observer.observe).toHaveBeenCalledWith(
+        left ? wrapper.firstElementChild : wrapper.lastElementChild
+      )
+      triggerLoad.mockImplementationOnce(async () => {
+        width.mockReturnValue(1000)
+      })
+      observer.intersect()
+      await vi.waitFor(() => expect(Observer.current).not.toBe(observer))
+      expect(root.scrollLeft).toBe(left ? 230 : 30)
+      expect(root.scrollTop).toBe(90)
+    } finally {
+      await unmount(component)
+      root.remove()
+    }
+  }
+)
+
+it("preserves a visible card on left loads with concurrent appends", async () => {
+  const root = document.createElement("div")
+  vi.spyOn(root, "clientWidth", "get").mockReturnValue(300)
+  const width = vi.spyOn(root, "scrollWidth", "get").mockReturnValue(600)
+  const { component, triggerLoad } = renderLoader({
+    direction: "left",
+    intersectionOptions: { root, rootMargin: "50px" }
+  })
+  expect(Observer.current.options.rootMargin).toBe("50px")
+  const card = document.querySelector(".infinite-loader-wrapper > span")!
+  const rect = vi.spyOn(card, "getBoundingClientRect").mockReturnValue(new DOMRect(30, 0, 100, 50))
+  triggerLoad.mockImplementationOnce(async () => {
+    rect.mockReturnValue(new DOMRect(180, 0, 100, 50))
+    width.mockReturnValue(950)
+  })
+  Observer.current.intersect()
+  await vi.waitFor(() => expect(root.scrollLeft).toBe(150))
+  await unmount(component)
+})
+
 it("uses the nearest scroll container to observe and preserve top position", async () => {
   const outer = document.createElement("section")
   outer.style.overflowY = "scroll"
