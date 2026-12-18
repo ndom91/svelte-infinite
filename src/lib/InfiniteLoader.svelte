@@ -2,13 +2,13 @@
   import { tick, untrack, type Snippet } from "svelte"
   import { STATUS, LoaderState, createRequests } from "./loaderState.svelte.js"
   import { createLoopGuard } from "./loopGuard.svelte.js"
-  import { findScrollContainer, margins, trackPosition } from "./scroll.js"
+  import { directions, findScrollContainer, trackPosition } from "./scroll.js"
 
   type InfiniteLoaderProps = {
     /** Classes for the wrapper, or the target when used standalone. */
     class?: string
     /** Append at the bottom or right, or prepend at the top or left. */
-    direction?: "top" | "bottom" | "left" | "right"
+    direction?: keyof typeof directions
     /** Pause new requests and retries without canceling a pending load. */
     disabled?: boolean
     /** Render a load button instead of observing the scroll position. */
@@ -73,8 +73,7 @@
   const showLoading = $derived(loaderState.status === STATUS.LOADING)
   const showError = $derived(loaderState.status === STATUS.ERROR)
   const complete = $derived(loaderState.status === STATUS.COMPLETE)
-  const horizontal = $derived(direction === "left" || direction === "right")
-  const prepend = $derived(direction === "top" || direction === "left")
+  const { horizontal, prepend, rootMargin } = $derived(directions[direction])
 
   let previousKey = untrack(() => resetKey)
   let previousState = untrack(() => loaderState)
@@ -161,7 +160,7 @@
         }
       },
       {
-        rootMargin: margins[direction],
+        rootMargin,
         ...intersectionOptions,
         root: resolveRoot(node)
       }

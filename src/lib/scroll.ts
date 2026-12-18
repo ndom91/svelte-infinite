@@ -1,8 +1,8 @@
-export const margins = {
-  top: "200px 0px 0px 0px",
-  right: "0px 200px 0px 0px",
-  bottom: "0px 0px 200px 0px",
-  left: "0px 0px 0px 200px"
+export const directions = {
+  top: { horizontal: false, prepend: true, rootMargin: "200px 0px 0px 0px" },
+  right: { horizontal: true, prepend: false, rootMargin: "0px 200px 0px 0px" },
+  bottom: { horizontal: false, prepend: false, rootMargin: "0px 0px 200px 0px" },
+  left: { horizontal: true, prepend: true, rootMargin: "0px 0px 0px 200px" }
 }
 
 export function findScrollContainer(node: Element, horizontal: boolean) {
