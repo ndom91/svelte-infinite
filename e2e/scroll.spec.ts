@@ -156,3 +156,65 @@ for (const replace of [false, true]) {
     expect(drift).toBe(0)
   })
 }
+
+for (const edge of ["top", "left"] as const) {
+  test(`keeps a visible row at the ${edge} when its header disappears during a prepend`, async ({
+    page
+  }) => {
+    await page.setContent(`
+      <style>
+        main, section { display: flex; flex-direction: ${edge === "top" ? "column" : "row"} }
+        main { width: 200px; height: 200px; overflow: auto; overflow-anchor: none }
+        section { flex: none }
+        article { flex: 0 0 80px }
+        header { width: 30px; height: 30px }
+      </style>
+      <main>
+        <div></div>
+        <section>${"<article><header></header></article>".repeat(10)}</section>
+      </main>
+    `)
+    const drift = await page.evaluate(async (edge) => {
+      const { trackPosition }: typeof import("../src/lib/scroll") = await import(
+        new URL("/scroll.js", location.href).href
+      )
+      const root = document.querySelector("main")!
+      const list = document.querySelector("section")!
+      const row = list.querySelectorAll("article")[1]
+      root[edge === "left" ? "scrollLeft" : "scrollTop"] = 90
+      const before = row.getBoundingClientRect()[edge]
+      const position = trackPosition(root.firstElementChild!, root, edge === "left")
+      list.prepend(document.createElement("article"))
+      row.firstElementChild!.remove()
+      list.append(document.createElement("article"))
+      position.stop()
+      position.restore()
+      return row.getBoundingClientRect()[edge] - before
+    }, edge)
+    expect(drift).toBe(0)
+  })
+}
+
+test("uses the extent fallback when only the list wrapper survives", async ({ page }) => {
+  await page.setContent(`
+    <style>
+      main { height: 200px; overflow: auto; overflow-anchor: none }
+      article { height: 80px }
+    </style>
+    <main><div></div><section>${"<article></article>".repeat(10)}</section></main>
+  `)
+  const offset = await page.evaluate(async () => {
+    const { trackPosition }: typeof import("../src/lib/scroll") = await import(
+      new URL("/scroll.js", location.href).href
+    )
+    const root = document.querySelector("main")!
+    const list = document.querySelector("section")!
+    root.scrollTop = 90
+    const position = trackPosition(root.firstElementChild!, root, false)
+    list.replaceChildren(...Array.from({ length: 11 }, () => document.createElement("article")))
+    position.stop()
+    position.restore()
+    return root.scrollTop
+  })
+  expect(offset).toBe(170)
+})

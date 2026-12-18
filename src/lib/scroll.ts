@@ -55,14 +55,15 @@ export function trackPosition(target: Element, scroller: Element | Document, hor
   const end = start + (horizontal ? root.clientWidth : root.clientHeight)
 
   // Look inside list containers as well as directly rendered rows.
-  function visibleAnchor(first: Element | null): Element | null {
+  const anchors: { node: Element; offset: number }[] = []
+  function findAnchors(first: Element | null) {
     for (let node = first; node; node = node.nextElementSibling) {
       const rect = node.getBoundingClientRect()
       if (!rect[size]) {
         // A display: contents wrapper has no box, but its rows can be visible.
         if (node.firstElementChild && getComputedStyle(node).display === "contents") {
-          const child = visibleAnchor(node.firstElementChild)
-          if (child) return child
+          findAnchors(node.firstElementChild)
+          if (anchors.length) return
         }
         continue
       }
@@ -70,20 +71,24 @@ export function trackPosition(target: Element, scroller: Element | Document, hor
       // Pinned elements and their descendants don't move with the rows.
       const { position } = getComputedStyle(node)
       if (position === "sticky" || position === "fixed") continue
-      return visibleAnchor(node.firstElementChild) ?? node
+      findAnchors(node.firstElementChild)
+      // A conditional child can disappear while its row survives. Skip lone
+      // list wrappers, which stay put when the rows inside them are replaced.
+      if (!anchors.length || node !== first || node.nextElementSibling) {
+        anchors.push({ node, offset: rect[edge] - start })
+      }
+      return
     }
-    return null
   }
 
-  const anchor = visibleAnchor(target.nextElementSibling)
-  let offset = 0
-  let distanceFromEnd = 0
+  findAnchors(target.nextElementSibling)
+  let distanceFromEnd = endOffset() - root[scroll]
   // The reader can keep scrolling while the request is in flight.
   const savePosition = () => {
-    if (anchor) offset = anchor.getBoundingClientRect()[edge] - viewportStart()
+    const start = viewportStart()
+    for (const anchor of anchors) anchor.offset = anchor.node.getBoundingClientRect()[edge] - start
     distanceFromEnd = endOffset() - root[scroll]
   }
-  savePosition()
   scroller.addEventListener("scroll", savePosition)
 
   return {
@@ -91,8 +96,9 @@ export function trackPosition(target: Element, scroller: Element | Document, hor
     stop: () => scroller.removeEventListener("scroll", savePosition),
     restore() {
       // Only compensate for movement the browser didn't already handle.
-      const next = anchor?.isConnected
-        ? root[scroll] + anchor.getBoundingClientRect()[edge] - viewportStart() - offset
+      const anchor = anchors.find(({ node }) => node.isConnected)
+      const next = anchor
+        ? root[scroll] + anchor.node.getBoundingClientRect()[edge] - viewportStart() - anchor.offset
         : endOffset() - distanceFromEnd
       // CSS smooth scrolling would leave the target visible when observation resumes.
       if (root.scrollTo) root.scrollTo({ [edge]: next, behavior: "instant" })
