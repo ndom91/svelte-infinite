@@ -1,8 +1,6 @@
 import { onDestroy, untrack } from "svelte"
-import { SvelteMap } from "svelte/reactivity"
 
-// Reset must cancel work before an already queued response can run.
-const requests = new WeakMap<LoaderState, { cancel: () => void; loading: boolean }>()
+type ActiveRequest = { cancel: () => void; loading: boolean }
 
 type Controls = {
   getState: () => LoaderState
@@ -12,17 +10,12 @@ type Controls = {
   coolingOff: () => boolean
 }
 
-// Register only on the client. A retained controller must never operate its replacement.
-const mounted = new SvelteMap<LoaderState, Controls>()
+// These functions have private field access without adding to LoaderState's public API.
+let attachControls: (state: LoaderState, controls: Controls) => () => void
+let beginRequest: (state: LoaderState, request: ActiveRequest) => () => void
 
 export function connectLoader(controls: Controls) {
-  $effect(() => {
-    const state = controls.getState()
-    mounted.set(state, controls)
-    return () => {
-      if (mounted.get(state) === controls) mounted.delete(state)
-    }
-  })
+  $effect(() => attachControls(controls.getState(), controls))
 }
 
 export const STATUS = {
@@ -58,9 +51,6 @@ export type LoadHandler = (
   signal: AbortSignal
 ) => void | LoadResult | Promise<void | LoadResult>
 
-// Only the request manager can start loading or cancel without resetting history.
-let setRequestStatus: (state: LoaderState, status: "READY" | "LOADING") => void
-
 /** Reactive state for a single list. Create a separate instance for each loader. */
 export class LoaderState {
   #resetVersion = $state(0)
@@ -68,8 +58,26 @@ export class LoaderState {
   #status = $state<keyof typeof STATUS>(STATUS.READY)
   #cause = $state.raw<unknown>()
 
+  #mounted = $state.raw<Controls>()
+  #request?: ActiveRequest
+
   static {
-    setRequestStatus = (state, status) => state.#setStatus(status)
+    attachControls = (state, controls) => {
+      state.#mounted = controls
+      return () => {
+        if (state.#mounted === controls) state.#mounted = undefined
+      }
+    }
+
+    beginRequest = (state, request) => {
+      state.#request = request
+      state.#setStatus(STATUS.LOADING)
+      return () => {
+        if (state.#request !== request) return
+        state.#request = undefined
+        if (request.loading) state.#setStatus(STATUS.READY)
+      }
+    }
   }
 
   /** Read-only loading status. Use the controller methods to transition between states. */
@@ -80,7 +88,7 @@ export class LoaderState {
   #setStatus(value: keyof typeof STATUS) {
     this.#status = value
     // A teardown can see the previous reactive status during a same-batch unmount.
-    const request = requests.get(this)
+    const request = this.#request
     if (request) request.loading = value === STATUS.LOADING
     if (value !== STATUS.ERROR) this.#cause = undefined
   }
@@ -96,7 +104,7 @@ export class LoaderState {
   }
 
   get #controls() {
-    const controls = mounted.get(this)
+    const controls = this.#mounted
     return controls?.getState() === this ? controls : undefined
   }
 
@@ -184,7 +192,7 @@ export class LoaderState {
     this.#resetVersion = untrack(() => this.#resetVersion) + 1
     this.#isFirstLoad = true
     this.#setStatus(STATUS.READY)
-    const cancel = requests.get(this)?.cancel
+    const cancel = this.#request?.cancel
     if (cancel) untrack(cancel)
   }
 
@@ -227,7 +235,7 @@ export function createRequests(getState: () => LoaderState) {
     const request = { cancel, loading: true }
     cancelActive = cancel
     owner = state
-    requests.set(state, request)
+    const release = beginRequest(state, request)
     const isCurrent = () =>
       cancelActive === cancel && getState() === state && state.resetVersion === version
 
@@ -235,20 +243,15 @@ export function createRequests(getState: () => LoaderState) {
       if (cancelActive !== cancel) return
       cancelActive = undefined
       owner = undefined
-      if (requests.get(state) === request) requests.delete(state)
+      release()
       cleanup?.()
     }
 
     function cancel() {
-      const clearLoading = request.loading && requests.get(state) === request
       finish()
-      if (clearLoading) {
-        setRequestStatus(state, STATUS.READY)
-      }
       controller.abort()
     }
 
-    setRequestStatus(state, STATUS.LOADING)
     try {
       const result = await load(state, controller.signal)
       if (!isCurrent()) return

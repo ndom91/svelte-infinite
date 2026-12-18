@@ -379,3 +379,23 @@ it("updates external controls as a cooldown starts, expires or resets", async ()
   await destroy()
   expect(state.isCoolingOff).toBe(false)
 })
+
+it("does not invalidate disconnected controls when another list mounts or unmounts", async () => {
+  const unrelated = new LoaderState()
+  const check = vi.fn(() => unrelated.canLoad)
+  const dispose = $effect.root(() => {
+    $effect(() => {
+      check()
+    })
+  })
+  try {
+    flushSync()
+    expect(check).toHaveReturnedWith(false)
+    const { destroy } = renderLoader({ manual: true })
+    await destroy()
+    flushSync()
+    expect(check).toHaveBeenCalledOnce()
+  } finally {
+    dispose()
+  }
+})
