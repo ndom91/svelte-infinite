@@ -748,3 +748,61 @@ it("counts successful loads in a rolling window and resumes after cooldown", asy
   expect(document.body.textContent).not.toContain("Potential loop")
   await unmount(component)
 })
+
+it("clears automatic cooldown when entering manual mode and keeps retries available", async () => {
+  vi.useFakeTimers()
+  const manual = writable(false)
+  const mode = fromStore(manual)
+  const triggerLoad = vi.fn(async (_state: LoaderState) => {})
+  const component = mount(InfiniteLoader, {
+    target: document.body,
+    props: {
+      get manual() {
+        return mode.current
+      },
+      loopMaxCalls: 1,
+      triggerLoad
+    }
+  })
+  flushSync()
+  Observer.current.intersect()
+  await tick()
+  expect(document.body.textContent).toContain("Potential loop")
+  manual.set(true)
+  flushSync()
+  expect(vi.getTimerCount()).toBe(0)
+  triggerLoad.mockImplementationOnce(async (state) => state.error())
+  document.querySelector("button")!.click()
+  await tick()
+  manual.set(false)
+  flushSync()
+  expect(document.body.textContent).toContain("Retry")
+  document.querySelector("button")!.click()
+  await tick()
+  expect(triggerLoad).toHaveBeenCalledTimes(3)
+  await unmount(component)
+})
+
+it("does not count a manual request that finishes in automatic mode", async () => {
+  const manual = writable(true)
+  const mode = fromStore(manual)
+  const page = Promise.withResolvers<void>()
+  const component = mount(InfiniteLoader, {
+    target: document.body,
+    props: {
+      get manual() {
+        return mode.current
+      },
+      loopMaxCalls: 1,
+      triggerLoad: () => page.promise
+    }
+  })
+  flushSync()
+  document.querySelector("button")!.click()
+  manual.set(false)
+  flushSync()
+  page.resolve()
+  await vi.waitFor(() => expect(document.querySelector('[aria-busy="false"]')).toBeTruthy())
+  expect(document.body.textContent).not.toContain("Potential loop")
+  await unmount(component)
+})

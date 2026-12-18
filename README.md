@@ -256,7 +256,7 @@ The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes
 | `initiallyLoaded`     | `false`                    | Mark the private controller as having existing results on mount.                                                                                |
 | `resetKey`            | `undefined`                | Reset when the value changes according to `Object.is`. The initial value preserves server data.                                                 |
 | `disabled`            | `false`                    | Pause observation and block clicks and retries. A pending request can finish.                                                                   |
-| `manual`              | `false`                    | Show a button and skip observation and automatic loop detection.                                                                                |
+| `manual`              | `false`                    | Show a button, clear any cooldown and skip observation and automatic loop detection.                                                            |
 | `intersectionOptions` | [Auto](#scroll-containers) | Override any [IntersectionObserver option](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options). |
 | `class`               | None                       | Add classes to the wrapper, or to the target in standalone mode.                                                                                |
 | `unstyled`            | `false`                    | Disable built-in styles and the spinner. Retain class names, snippets and behavior.                                                             |

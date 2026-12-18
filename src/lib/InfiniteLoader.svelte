@@ -88,6 +88,14 @@
     }
   })
 
+  $effect.pre(() => {
+    if (manual) {
+      clearTimeout(coolingOffTimer)
+      coolingOff = false
+      loadTimes = []
+    }
+  })
+
   // Reset even when the controller was already READY or a request is still in flight.
   $effect.pre(() => {
     const state = loaderState
@@ -145,7 +153,7 @@
       destroyed ||
       disabled ||
       pending ||
-      (!manual && coolingOff) ||
+      (!manual && coolingOff && !showError) ||
       (state.status !== STATUS.READY && state.status !== STATUS.ERROR)
     ) {
       return
@@ -153,6 +161,7 @@
 
     const version = state.resetVersion
     cancelRequest()
+    const automatic = !manual
     const edge = direction
     const position = prepend
       ? trackPosition(targetNode, resolveRoot(targetNode) ?? document, horizontal)
@@ -167,7 +176,7 @@
       await triggerLoad(state, controller.signal)
       if (!isCurrent()) return
       if (state.status === STATUS.LOADING) state.loaded()
-      if (!manual) trackLoad()
+      if (automatic && !manual) trackLoad()
       if (position && !showError) {
         await tick()
         if (
@@ -262,7 +271,7 @@
       {:else}
         <div class="infinite-no-data">No more data</div>
       {/if}
-    {:else if coolingOff && !manual}
+    {:else if coolingOff && !manual && !showError}
       {#if coolingOffSnippet}
         {@render coolingOffSnippet()}
       {:else}
