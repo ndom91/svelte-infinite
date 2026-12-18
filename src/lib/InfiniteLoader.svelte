@@ -175,6 +175,18 @@
   }
 </script>
 
+{#snippet actionButton()}
+  <button
+    class={loaderState.isError ? "infinite-error__btn" : "infinite-load-more"}
+    type="button"
+    disabled={!canLoad()}
+    bind:this={defaultButton}
+    onclick={activateButton}
+  >
+    {message(loaderState.isError ? "retry" : "loadMore")}
+  </button>
+{/snippet}
+
 {#snippet target()}
   <div
     bind:this={targetNode}
@@ -211,14 +223,6 @@
       {:else}
         <div class="infinite-no-data">{message("noData")}</div>
       {/if}
-    {:else if loop?.coolingOff && !loaderState.isError}
-      {#if coolingOffSnippet}
-        {@render coolingOffSnippet()}
-      {:else}
-        <div class="infinite-cooling-off">
-          {message("coolingOff")}
-        </div>
-      {/if}
     {:else if loaderState.isError}
       {#if errorSnippet}
         {@render errorSnippet(snippetAction, !canLoad(), loaderState.cause)}
@@ -227,30 +231,22 @@
           <div class="infinite-error__label">
             {message("error")}
           </div>
-          <button
-            class="infinite-error__btn"
-            disabled={!canLoad()}
-            bind:this={defaultButton}
-            onclick={activateButton}
-            type="button"
-          >
-            {message("retry")}
-          </button>
+          {@render actionButton()}
+        </div>
+      {/if}
+    {:else if loop?.coolingOff}
+      {#if coolingOffSnippet}
+        {@render coolingOffSnippet()}
+      {:else}
+        <div class="infinite-cooling-off">
+          {message("coolingOff")}
         </div>
       {/if}
     {:else if manual}
       {#if loadButton}
         {@render loadButton(snippetAction, !canLoad())}
       {:else}
-        <button
-          class="infinite-load-more"
-          type="button"
-          disabled={!canLoad()}
-          bind:this={defaultButton}
-          onclick={activateButton}
-        >
-          {message("loadMore")}
-        </button>
+        {@render actionButton()}
       {/if}
     {/if}
   </div>

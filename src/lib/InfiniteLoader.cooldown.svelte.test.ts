@@ -188,3 +188,16 @@ it.each([0, -1, 0.5, NaN, Infinity, 2 ** 31])(
     expect(loaderState.isCoolingOff).toBe(false)
   }
 )
+
+it("offers retry when an error is reported during a cooldown", async () => {
+  vi.useFakeTimers()
+  const { loaderState, triggerLoad } = renderLoader({ loopProtection: { maxCalls: 1 } })
+  await loaderState.load()
+  expect(loaderState.isCoolingOff).toBe(true)
+  loaderState.error()
+  flushSync()
+  expect(document.querySelector(".infinite-cooling-off")).toBeNull()
+  document.querySelector<HTMLButtonElement>(".infinite-error__btn")!.click()
+  await tick()
+  expect(triggerLoad).toHaveBeenCalledTimes(2)
+})
