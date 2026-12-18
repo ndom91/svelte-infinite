@@ -11,11 +11,11 @@ export const STATUS = {
 } as const
 
 /**
- * Fetch a single page for the active controller. Callbacks may omit either trailing argument.
+ * Load one page synchronously or asynchronously. Callbacks may omit trailing arguments.
  * @param state The list controller, shared across requests.
  * @param signal Aborted on reset, replacement or unmount. Check it before applying late responses.
  */
-export type LoadHandler = (state: LoaderState, signal: AbortSignal) => Promise<void>
+export type LoadHandler = (state: LoaderState, signal: AbortSignal) => void | Promise<void>
 
 /** Reactive state for a single list. Create a separate instance for each loader. */
 export class LoaderState {
@@ -74,7 +74,7 @@ export class LoaderState {
     return this.#resetVersion
   }
 
-  /** Mark a page as successful. Normally called automatically when triggerLoad resolves. */
+  /** Mark a page as successful. Normally called automatically when triggerLoad succeeds. */
   loaded = () => {
     if (this.isFirstLoad) this.isFirstLoad = false
     this.status = STATUS.READY

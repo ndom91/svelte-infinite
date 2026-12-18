@@ -24,8 +24,10 @@ it.each([true, false])(
 it("exports the component and controller types from the package entry point", () => {
   expectTypeOf<InfiniteLoaderProps["triggerLoad"]>().toEqualTypeOf<LoadHandler>()
   expectTypeOf<LoadHandler>().toEqualTypeOf<
-    (state: LoaderState, signal: AbortSignal) => Promise<void>
+    (state: LoaderState, signal: AbortSignal) => void | Promise<void>
   >()
+  expectTypeOf<() => void>().toExtend<LoadHandler>()
+  expectTypeOf<() => Promise<void>>().toExtend<LoadHandler>()
   expectTypeOf<LoadDirection>().toEqualTypeOf<"top" | "right" | "bottom" | "left">()
   expectTypeOf<LoadStatus>().toEqualTypeOf<"READY" | "LOADING" | "COMPLETE" | "ERROR">()
 })

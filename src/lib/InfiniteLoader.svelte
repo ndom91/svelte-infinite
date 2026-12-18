@@ -32,7 +32,7 @@
     loadButton?: Snippet<[load: () => Promise<void>, disabled: boolean]>
     /** A change by Object.is resets a reused controller. A new controller keeps its own state. */
     resetKey?: unknown
-    /** Fetch one page. Resolve for success, call state.complete() at the end, or throw to offer a retry. */
+    /** Load one page synchronously or asynchronously. Call state.complete() at the end or throw to offer a retry. */
     triggerLoad: LoadHandler
     /**
      * Milliseconds to pause before checking the target again after a loop.

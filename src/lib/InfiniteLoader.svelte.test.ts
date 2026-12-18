@@ -200,3 +200,34 @@ it("offers a manual retry on rejection and stops observing on completion until r
   await tick()
   expect(document.body.textContent).toContain("No results")
 })
+
+it("accepts a synchronous callback without starting overlapping loads", async () => {
+  const { triggerLoad, loaderState } = renderLoader({ loopMaxCalls: 1 })
+  triggerLoad.mockImplementation(() => {})
+  const observer = Observer.current
+  observer.intersect()
+  observer.intersect()
+  await tick()
+  expect(triggerLoad).toHaveBeenCalledOnce()
+  expect(loaderState.hasResults).toBe(true)
+  expect(document.body.textContent).toContain("Potential loop")
+})
+
+it("retries a synchronous exception and honors explicit completion", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  const { triggerLoad, loaderState } = renderLoader({ manual: true })
+  const cause = new Error("Cache unavailable")
+  triggerLoad
+    .mockImplementationOnce(() => {
+      throw cause
+    })
+    .mockImplementationOnce((state) => state.complete())
+  document.querySelector("button")!.click()
+  await tick()
+  expect(loaderState.cause).toBe(cause)
+  expect(document.body.textContent).toContain("Retry")
+  document.querySelector("button")!.click()
+  await tick()
+  expect(loaderState.cause).toBeUndefined()
+  expect(document.body.textContent).toContain("No results")
+})

@@ -241,9 +241,9 @@ The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes
 
 ### InfiniteLoader
 
-`triggerLoad` is the only required prop. Its signature is `(state: LoaderState, signal: AbortSignal) => Promise<void>`. Your callback can take both arguments, just the controller, or no arguments.
+`triggerLoad` is the only required prop. Load from an array or cache synchronously, or return a promise for an asynchronous request. Your callback can take both arguments, just the controller, or no arguments.
 
-- **Success** — append or prepend the new items and let the promise resolve. The loader marks the page loaded automatically.
+- **Success** — append or prepend the new items and return normally. The loader marks the page loaded automatically.
 - **End of list** — call `state.complete()`. If the first response contains the entire list, call `state.loaded()` before `state.complete()` to distinguish it from an empty result.
 - **Failure** — throw or call `state.error(cause)` to pause loading until retry or reset. `state.cause` holds the original value until retry, reset or another status change. The default UI keeps the details private.
 - **Cancellation** — pass `signal` to `fetch`. Resetting, replacing the controller or unmounting aborts the signal. The loader ignores rejections from canceled requests. Check `signal.aborted` before updating items or calling controller methods after an `await`, including in a `catch` block. Requests share the same controller, so a late `state.error()` can affect a newer load.
@@ -262,6 +262,8 @@ try {
 ```
 
 ### TypeScript
+
+**Upgrading from v0.11.0** — Existing async callbacks still work. If your wrapper calls a `LoadHandler` directly, use `await handler(state, signal)` instead of chaining `.then()`. A handler may now return synchronously. The snippet actions `load()` and `retry()` still return `Promise<void>`.
 
 Import `LoadHandler` to infer the controller and signal in a callback. For wrappers and shared settings, use `InfiniteLoaderProps`, `LoadDirection` and `LoadStatus` from the package root.
 
