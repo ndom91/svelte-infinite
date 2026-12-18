@@ -1,8 +1,16 @@
 export const directions = {
-  top: { horizontal: false, prepend: true, rootMargin: "200px 0px 0px 0px" },
-  right: { horizontal: true, prepend: false, rootMargin: "0px 200px 0px 0px" },
-  bottom: { horizontal: false, prepend: false, rootMargin: "0px 0px 200px 0px" },
-  left: { horizontal: true, prepend: true, rootMargin: "0px 0px 0px 200px" }
+  top: { horizontal: false, prepend: true, marginIndex: 0 },
+  right: { horizontal: true, prepend: false, marginIndex: 1 },
+  bottom: { horizontal: false, prepend: false, marginIndex: 2 },
+  left: { horizontal: true, prepend: true, marginIndex: 3 }
+}
+
+export function loadingMargin(direction: keyof typeof directions, distance?: number) {
+  const margins = ["0px", "0px", "0px", "0px"]
+  const pixels =
+    distance !== undefined && Number.isFinite(distance) && distance >= 0 ? distance : 200
+  margins[directions[direction].marginIndex] = `${pixels}px`
+  return margins.join(" ")
 }
 
 export function findScrollContainer(node: Element, horizontal: boolean) {

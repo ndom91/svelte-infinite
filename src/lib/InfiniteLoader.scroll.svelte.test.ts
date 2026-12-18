@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest"
+import { flushSync } from "svelte"
 import { Observer } from "../test/observer"
 import { renderLoader } from "../test/loader.svelte.js"
 
@@ -184,4 +185,35 @@ it("preserves the document position on a final prepend and respects custom margi
   Observer.current.intersect()
   await vi.waitFor(() => expect(root.scrollTop).toBe(200))
   root.scrollTop = 0
+})
+
+it.each([
+  ["top", "500px 0px 0px 0px"],
+  ["right", "0px 500px 0px 0px"],
+  ["bottom", "0px 0px 500px 0px"],
+  ["left", "0px 0px 0px 500px"]
+] as const)("applies distance to the %s edge only", (direction, expected) => {
+  renderLoader({ direction, distance: 500 })
+  expect(Observer.current.options.rootMargin).toBe(expected)
+})
+
+it("updates the observer for direction and distance, preserving explicit options", () => {
+  const { props } = renderLoader({ distance: 0, direction: "top" })
+  const initial = Observer.current
+  expect(initial.options.rootMargin).toBe("0px 0px 0px 0px")
+  props.distance = 100
+  flushSync()
+  expect(initial.disconnect).toHaveBeenCalledOnce()
+  expect(Observer.current.options.rootMargin).toBe("100px 0px 0px 0px")
+  props.direction = "left"
+  flushSync()
+  expect(Observer.current.options.rootMargin).toBe("0px 0px 0px 100px")
+  props.intersectionOptions = { rootMargin: "10% 5px", threshold: 0.5 }
+  flushSync()
+  expect(Observer.current.options).toMatchObject({ rootMargin: "10% 5px", threshold: 0.5 })
+})
+
+it.each([-1, Infinity, NaN])("falls back to the default for invalid distance %s", (distance) => {
+  renderLoader({ distance })
+  expect(Observer.current.options.rootMargin).toBe("0px 0px 200px 0px")
 })

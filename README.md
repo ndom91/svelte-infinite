@@ -278,6 +278,7 @@ const labels: Partial<Record<LoadStatus, string>> = { LOADING: "Fetching message
 | --------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `triggerLoad`         | Required                   | Fetch one page. Only one request runs at a time for the current controller version.                                                             |
 | `direction`           | `"bottom"`                 | Append at `"bottom"` or `"right"`. Prepend at `"top"` or `"left"`.                                                                              |
+| `distance`            | `200`                      | Start loading this many pixels before the active edge. Use `0` to wait for intersection.                                                        |
 | `loaderState`         | Private instance           | Pass a [LoaderState](#loaderstate) to control the list from outside the callback.                                                               |
 | `initiallyLoaded`     | `false`                    | Mark the private controller as having existing results on mount.                                                                                |
 | `resetKey`            | `undefined`                | Reset a reused controller when the key changes (`Object.is`). A replacement controller keeps its own state.                                     |
@@ -289,14 +290,14 @@ const labels: Partial<Record<LoadStatus, string>> = { LOADING: "Fetching message
 
 ### Scroll containers
 
-The loader finds the nearest ancestor with `auto` or `scroll` overflow on the loading axis, even before the list fills it. Otherwise it uses the viewport. The default `rootMargin` extends the loading edge by 200px and leaves the other three edges at zero.
+The loader finds the nearest ancestor with `auto` or `scroll` overflow on the loading axis, even before the list fills it. Otherwise it uses the viewport. `distance` extends only the loading edge, in pixels. Negative or non-finite values fall back to 200. An explicit `intersectionOptions.rootMargin` overrides `distance`.
 
-| To do this                       | Pass this prop                                              |
-| -------------------------------- | ----------------------------------------------------------- |
-| Observe a specific container     | `intersectionOptions={{ root: container }}`                 |
-| Force the viewport               | `intersectionOptions={{ root: null }}`                      |
-| Wait until the target is visible | `intersectionOptions={{ rootMargin: "0px" }}`               |
-| Fetch 500px before the bottom    | `intersectionOptions={{ rootMargin: "0px 0px 500px 0px" }}` |
+| To do this                          | Pass this prop                              |
+| ----------------------------------- | ------------------------------------------- |
+| Observe a specific container        | `intersectionOptions={{ root: container }}` |
+| Force the viewport                  | `intersectionOptions={{ root: null }}`      |
+| Wait until the target is visible    | `distance={0}`                              |
+| Fetch 500px before the loading edge | `distance={500}`                            |
 
 For top and left loads, the loader tracks a visible keyed item and compensates for movement the browser hasn't already handled. If the item disappears, it falls back to the change in scroll height or width.
 

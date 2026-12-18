@@ -39,12 +39,7 @@
         <strong>Warning</strong>: 10% of requests will <span class="warning-text">fail</span>
       </span>
     </p>
-    <InfiniteLoader
-      {loaderState}
-      triggerLoad={loadMore}
-      loopDetectionTimeout={7500}
-      intersectionOptions={{ rootMargin: "0px 0px 500px 0px" }}
-    >
+    <InfiniteLoader {loaderState} triggerLoad={loadMore} loopDetectionTimeout={7500} distance={500}>
       {#each allItems as user (user.id)}
         <UserCard {user} />
       {/each}
