@@ -118,6 +118,21 @@ A rejected promise or a call to `error()` pauses automatic loading until the use
 
 The loader finds the closest ancestor with `overflow-y: auto` or `scroll`, even before the list is long enough to scroll. Otherwise it uses the viewport. It checks again whenever it starts observing. Set `intersectionOptions={{ root: container }}` to choose a specific ancestor or `intersectionOptions={{ root: null }}` to force the viewport.
 
+### Manual loading
+
+Pass `manual` to show a “Load more” button. Each click requests one page, including the first. The same controller, retry and completion behavior apply. Manual requests bypass automatic loop detection. Omit the `loadButton` snippet to keep the default button.
+
+```svelte
+<InfiniteLoader manual triggerLoad={loadMore}>
+  {#each users as user (user.id)}
+    <div>{user.name}</div>
+  {/each}
+  {#snippet loadButton(load, disabled)}
+    <button type="button" {disabled} onclick={load}>Show more users</button>
+  {/snippet}
+</InfiniteLoader>
+```
+
 ### Loading indicator
 
 The default indicator pairs the text “Loading...” with a CSS spinner that inherits the text color. It stays still when the user requests reduced motion. Pass `unstyled` for plain text or replace the entire indicator with a `loading` snippet. For example, use the browser’s native progress indicator or a custom label.
@@ -256,7 +271,9 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
 - `direction: "top" | "bottom" = "bottom"` - optional
   - Places the target before or after the items. Top loading defaults to a `rootMargin` of `"200px 0px 0px 0px"`. An explicit `rootMargin` takes precedence in either direction.
 - `disabled: boolean = false` - optional
-  - Pauses observation and blocks retries. A request already running can finish. Re-enabling rechecks the target if the controller is ready. Use `reset()` to cancel and start a fresh list.
+  - Pauses observation and blocks manual loads and retries. A request already running can finish. Re-enabling rechecks the target in automatic mode if the controller is ready. Use `reset()` to cancel and start a fresh list.
+- `manual: boolean = false` - optional
+  - Shows a button while ready and skips the intersection observer.
 - `resetKey: unknown` - optional
   - Calls `loaderState.reset()` when the key changes according to `Object.is`. Use a stable value such as a search string or tab ID.
 - `intersectionOptions` ([`IntersectionObserverInit`](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options)) - optional
@@ -277,6 +294,8 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
 
 Snippets [replace slots](https://svelte.dev/docs/svelte/snippet#Snippets-and-slots) in Svelte 5. The following snippets customize the content shown at the loading edge of the list.
 
+- `loadButton(load, disabled)`
+  - Replaces the button in manual mode. Pass `load` to `onclick` and forward `disabled` to the button.
 - `loading`
   - Replaces the built-in spinner and text while waiting for `triggerLoad`.
 - `noResults`

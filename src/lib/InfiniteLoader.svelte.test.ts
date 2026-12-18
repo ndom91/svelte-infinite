@@ -407,6 +407,49 @@ it("resets on a changed key without disturbing initial or unchanged data", async
   await unmount(component)
 })
 
+it("loads one page per manual click without an observer or a cooldown", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined)
+  const { component, triggerLoad, loaderState } = renderLoader({ manual: true, loopMaxCalls: 1 })
+  expect(triggerLoad).not.toHaveBeenCalled()
+  const button = document.querySelector("button")!
+  expect(button.textContent).toContain("Load more")
+  button.click()
+  button.click()
+  flushSync()
+  expect(document.body.textContent).toContain("Loading")
+  await tick()
+  expect(triggerLoad).toHaveBeenCalledOnce()
+  triggerLoad.mockImplementationOnce(async () => loaderState.error())
+  document.querySelector("button")!.click()
+  await tick()
+  expect(document.body.textContent).toContain("Retry")
+  triggerLoad.mockImplementationOnce(async () => loaderState.complete())
+  document.querySelector("button")!.click()
+  await tick()
+  expect(document.body.textContent).toContain("No more data")
+  expect(document.querySelector("button")).toBeNull()
+  loaderState.reset()
+  flushSync()
+  expect(document.body.textContent).toContain("Load more")
+  await unmount(component)
+})
+
+it("provides a guarded callback and disabled state to a custom manual control", async () => {
+  let load!: () => Promise<void>
+  const { component, triggerLoad } = renderLoader({
+    manual: true,
+    disabled: true,
+    loadButton: createRawSnippet<[() => Promise<void>, boolean]>((getLoad, getDisabled) => {
+      load = getLoad()
+      return { render: () => `<span>${getDisabled() ? "Paused" : "Next"}</span>` }
+    })
+  })
+  expect(document.body.textContent).toContain("Paused")
+  await load()
+  expect(triggerLoad).not.toHaveBeenCalled()
+  await unmount(component)
+})
+
 it("pauses observation and retries without canceling the pending load", async () => {
   const disabled = writable(false)
   const paused = fromStore(disabled)

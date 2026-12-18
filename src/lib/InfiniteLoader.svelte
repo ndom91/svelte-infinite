@@ -9,6 +9,9 @@
     direction?: "top" | "bottom"
     /** Pause new requests and retries without canceling a pending load. */
     disabled?: boolean
+    /** Render a load button instead of observing the scroll position. */
+    manual?: boolean
+    loadButton?: Snippet<[load: () => Promise<void>, disabled: boolean]>
     /** Changing this value resets the controller and rechecks the target. */
     resetKey?: unknown
     /** Receives the controller and a signal aborted on reset, replacement or unmount. */
@@ -36,6 +39,8 @@
     class: className,
     direction = "bottom",
     disabled = false,
+    manual = false,
+    loadButton,
     resetKey,
     triggerLoad,
     loopTimeout = 3000,
@@ -180,7 +185,7 @@
       destroyed ||
       disabled ||
       pending ||
-      coolingOff ||
+      (!manual && coolingOff) ||
       (state.status !== STATUS.READY && state.status !== STATUS.ERROR)
     ) {
       return
@@ -198,7 +203,7 @@
       await triggerLoad(state, controller.signal)
       if (!isCurrent()) return
       if (state.status === STATUS.LOADING) state.loaded()
-      trackLoad()
+      if (!manual) trackLoad()
       if (position && !showError) {
         await tick()
         if (isCurrent()) position.restore()
@@ -222,13 +227,18 @@
 
   function observeIntersection(node: HTMLElement) {
     // Re-observe after each load so a short page can still fill the viewport.
-    if (disabled || pending || coolingOff || loaderState.status !== STATUS.READY) return
+    if (manual || disabled || pending || coolingOff || loaderState.status !== STATUS.READY) return
 
     const version = loaderState.resetVersion
     let active = true
     const observer = new IntersectionObserver(
       (entries) => {
-        if (active && version === loaderState.resetVersion && entries.at(-1)?.isIntersecting) {
+        if (
+          active &&
+          !manual &&
+          version === loaderState.resetVersion &&
+          entries.at(-1)?.isIntersecting
+        ) {
           void attemptLoad()
         }
       },
@@ -282,7 +292,7 @@
       {:else}
         <div class="infinite-no-data">No more data</div>
       {/if}
-    {:else if coolingOff}
+    {:else if coolingOff && !manual}
       {#if coolingOffSnippet}
         {@render coolingOffSnippet()}
       {:else}
@@ -303,6 +313,19 @@
             Retry
           </button>
         </div>
+      {/if}
+    {:else if manual}
+      {#if loadButton}
+        {@render loadButton(attemptLoad, disabled || pending)}
+      {:else}
+        <button
+          class="infinite-load-more"
+          type="button"
+          disabled={disabled || pending}
+          onclick={attemptLoad}
+        >
+          Load more
+        </button>
       {/if}
     {/if}
   </div>
@@ -372,20 +395,23 @@
       > .infinite-error__label {
         color: crimson;
       }
+    }
 
-      > .infinite-error__btn {
-        color: white;
-        background-color: #333;
-        padding-inline: 1.5rem;
-        padding-block: 0.75rem;
-        border-radius: 0.25rem;
-        border: none;
-        transition: background-color 0.3s;
-        line-height: normal;
-      }
-      > .infinite-error__btn:hover {
+    :is(.infinite-error__btn, .infinite-load-more) {
+      color: white;
+      background-color: #333;
+      padding-inline: 1.5rem;
+      padding-block: 0.75rem;
+      border-radius: 0.25rem;
+      border: none;
+      transition: background-color 0.3s;
+      line-height: normal;
+      &:enabled:hover {
         cursor: pointer;
         background-color: #222;
+      }
+      &:disabled {
+        opacity: 0.6;
       }
     }
   }
