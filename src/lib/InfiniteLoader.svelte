@@ -119,16 +119,17 @@
       : intersectionOptions.root
   }
 
+  function canLoad() {
+    if (disabled || requests.busy) return false
+    return showError || (loaderState.status === STATUS.READY && (manual || !coolingOff))
+  }
+
+  function canObserve() {
+    return !manual && !showError && canLoad()
+  }
+
   async function attemptLoad() {
-    const state = loaderState
-    if (
-      disabled ||
-      requests.busy ||
-      (!manual && coolingOff && !showError) ||
-      (state.status !== STATUS.READY && state.status !== STATUS.ERROR)
-    ) {
-      return
-    }
+    if (!canLoad()) return
 
     const automatic = !manual
     const edge = direction
@@ -168,8 +169,7 @@
 
   function observeIntersection(node: HTMLElement) {
     // Re-observe after each load so a short page can still fill the viewport.
-    if (manual || disabled || requests.busy || coolingOff || loaderState.status !== STATUS.READY)
-      return
+    if (!canObserve()) return
 
     const state = loaderState
     const version = state.resetVersion
@@ -178,10 +178,9 @@
       (entries) => {
         if (
           active &&
-          !manual &&
+          canObserve() &&
           state === loaderState &&
           version === state.resetVersion &&
-          state.status === STATUS.READY &&
           entries.at(-1)?.isIntersecting
         ) {
           void attemptLoad()
@@ -246,13 +245,13 @@
       {/if}
     {:else if showError}
       {#if errorSnippet}
-        {@render errorSnippet(attemptLoad, disabled || requests.busy)}
+        {@render errorSnippet(attemptLoad, !canLoad())}
       {:else}
         <div class="infinite-error" role="alert">
           <div class="infinite-error__label">Oops, something went wrong</div>
           <button
             class="infinite-error__btn"
-            disabled={disabled || requests.busy}
+            disabled={!canLoad()}
             bind:this={defaultButton}
             onclick={activateButton}
             type="button"
@@ -263,12 +262,12 @@
       {/if}
     {:else if manual}
       {#if loadButton}
-        {@render loadButton(attemptLoad, disabled || requests.busy)}
+        {@render loadButton(attemptLoad, !canLoad())}
       {:else}
         <button
           class="infinite-load-more"
           type="button"
-          disabled={disabled || requests.busy}
+          disabled={!canLoad()}
           bind:this={defaultButton}
           onclick={activateButton}
         >

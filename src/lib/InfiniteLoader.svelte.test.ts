@@ -964,3 +964,17 @@ it("releases a settled request before later reset and unmount", async () => {
   await unmount(component)
   expect(signal.aborted).toBe(false)
 })
+
+it("ignores retained manual controls after unmount", async () => {
+  let load!: () => Promise<void>
+  const { component, triggerLoad } = renderLoader({
+    manual: true,
+    loadButton: createRawSnippet<[() => Promise<void>, boolean]>((getLoad) => {
+      load = getLoad()
+      return { render: () => "<span>More</span>" }
+    })
+  })
+  await unmount(component)
+  await load()
+  expect(triggerLoad).not.toHaveBeenCalled()
+})
