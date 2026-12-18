@@ -26,10 +26,8 @@
 ## Quick start
 
 ```sh
-npm install svelte-infinite
+pnpm install svelte-infinite
 ```
-
-You can also use `pnpm add svelte-infinite` or `yarn add svelte-infinite`.
 
 Svelte Infinite requires Svelte 5.29 or later in the 5.x series. It works with or without SvelteKit and adds no runtime dependencies.
 
