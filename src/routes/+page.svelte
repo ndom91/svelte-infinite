@@ -7,8 +7,7 @@
   const { data }: PageProps = $props()
   let allItems = $derived(data.items)
   const loaderState = $derived.by(() => {
-    const state = new LoaderState()
-    if (data.items.length) state.loaded()
+    const state = new LoaderState({ initiallyLoaded: data.items.length > 0 })
     if (data.items.length >= data.totalCount) state.complete()
     return state
   })

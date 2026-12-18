@@ -53,6 +53,20 @@ it("keeps a private controller across pages and isolates it from other loaders",
   await unmount(second.component)
 })
 
+it("counts preloaded rows for the initial query only", async () => {
+  const { component, triggerLoad } = renderLoader({ loaderState: undefined, initiallyLoaded: true })
+  triggerLoad.mockImplementation(async (state) => state.complete())
+  Observer.current.intersect()
+  await tick()
+  expect(document.body.textContent).toContain("No more data")
+  triggerLoad.mock.calls[0][0].reset()
+  flushSync()
+  Observer.current.intersect()
+  await tick()
+  expect(document.body.textContent).toContain("No results")
+  await unmount(component)
+})
+
 it("passes the supplied controller to the callback", async () => {
   const { component, loaderState, triggerLoad } = renderLoader()
   Observer.current.intersect()

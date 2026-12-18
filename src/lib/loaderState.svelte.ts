@@ -12,6 +12,10 @@ export class LoaderState {
   isFirstLoad = $state(true)
   status = $state<keyof typeof STATUS>(STATUS.READY)
 
+  constructor({ initiallyLoaded = false } = {}) {
+    this.isFirstLoad = !initiallyLoaded
+  }
+
   /** Capture before fetching and compare before writing results to discard stale responses. */
   get resetVersion() {
     return this.#resetVersion

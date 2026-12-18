@@ -18,6 +18,8 @@
     intersectionOptions?: IntersectionObserverInit
     /** Omit to use a private controller for this component. */
     loaderState?: LoaderState
+    /** Seed the private controller when the list already contains rows on mount. */
+    initiallyLoaded?: boolean
     /** Omit to render just the target and status UI next to your list. */
     children?: Snippet
     loading?: Snippet
@@ -37,7 +39,8 @@
     loopDetectionTimeout = 2000,
     loopMaxCalls = 5,
     intersectionOptions = {},
-    loaderState = new LoaderState(),
+    initiallyLoaded = false,
+    loaderState = new LoaderState({ initiallyLoaded }),
     children,
     loading: loadingSnippet,
     noResults: noResultsSnippet,

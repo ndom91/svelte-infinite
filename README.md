@@ -62,6 +62,8 @@ Each loader creates its own controller and passes it to `triggerLoad`. In this e
 
 ## 🍍 SvelteKit example
 
+Set `initiallyLoaded={items.length > 0}` when the list already contains rows on mount. An empty next page then shows “No more data” instead of “No results”. This flag doesn't stop fetching. If you already know the list is complete, supply a controller and call `complete()` before rendering.
+
 The [demo](https://github.com/ndom91/svelte-infinite/tree/main/src/routes) renders the first page on the server. Both `+page.server.ts` and `/api/data` return `{ items, totalCount }`. Using the number of displayed items as the offset lets a failed request retry the same page.
 
 ```svelte
@@ -73,8 +75,7 @@ The [demo](https://github.com/ndom91/svelte-infinite/tree/main/src/routes) rende
   const { data }: PageProps = $props()
   let allItems = $derived(data.items)
   const loaderState = $derived.by(() => {
-    const state = new LoaderState()
-    if (data.items.length) state.loaded()
+    const state = new LoaderState({ initiallyLoaded: data.items.length > 0 })
     if (data.items.length >= data.totalCount) state.complete()
     return state
   })
@@ -247,6 +248,8 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
 
 - `loaderState: LoaderState` - optional
   - Each loader creates a private controller by default. Pass your own `new LoaderState()` to control a list from outside the callback. Use one controller per list.
+- `initiallyLoaded: boolean = false` - optional
+  - Seeds the private controller once. For an explicit controller use `new LoaderState({ initiallyLoaded: true })`. A reset always starts a fresh list.
 - `triggerLoad: (state: LoaderState) => Promise<void>` - **required**
   - Receives the active controller. Resolving the promise marks the page loaded unless you call `complete()` or `error()`. Existing callbacks that take no arguments still work.
 - `direction: "top" | "bottom" = "bottom"` - optional
