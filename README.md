@@ -35,13 +35,12 @@ Wrap your list in `InfiniteLoader` and give it a function that fetches one page.
 
 ```svelte
 <script lang="ts">
-  import { InfiniteLoader, LoaderState } from "svelte-infinite"
+  import { InfiniteLoader, type LoadHandler } from "svelte-infinite"
 
   type User = { id: number; name: string }
   const users = $state<User[]>([])
-  const loaderState = new LoaderState()
 
-  async function loadMore(state: LoaderState, signal: AbortSignal) {
+  const loadMore: LoadHandler = async (state, signal) => {
     const response = await fetch(`/api/users?skip=${users.length}`, { signal })
     if (!response.ok) throw new Error("Could not load users")
 
@@ -53,16 +52,18 @@ Wrap your list in `InfiniteLoader` and give it a function that fetches one page.
   }
 </script>
 
-<InfiniteLoader {loaderState} triggerLoad={loadMore}>
+<InfiniteLoader triggerLoad={loadMore}>
   {#each users as user (user.id)}
     <div>{user.name}</div>
   {/each}
 </InfiniteLoader>
 ```
 
+Each loader creates its own controller and passes it to `loadMore` with a fresh abort signal. Pass your own [LoaderState](#loaderstate) if you need to reset the list from outside the callback.
+
 The loader starts fetching **200px before the end** of the list. After each successful request, it checks again so short pages can fill the viewport. If a request fails, the built-in **Retry** button tries the same offset because `users.length` hasn't changed.
 
-> The examples below use features introduced in v0.9.0. For earlier projects, see the [v0.8.0 documentation](https://github.com/ndom91/svelte-infinite/tree/v0.8.0#readme).
+> These examples use types introduced in v0.11.0. For older versions, see the [v0.10.0 documentation](https://github.com/ndom91/svelte-infinite/tree/v0.10.0#readme).
 
 ## Examples
 
@@ -74,11 +75,11 @@ Use `direction="top"` and prepend older messages with `unshift`. A keyed `{#each
 
 ```svelte
 <script lang="ts">
-  import { InfiniteLoader, type LoaderState } from "svelte-infinite"
+  import { InfiniteLoader, type LoadHandler } from "svelte-infinite"
 
   const messages = $state<{ id: number; body: string }[]>([])
 
-  async function loadOlder(state: LoaderState, signal: AbortSignal) {
+  const loadOlder: LoadHandler = async (state, signal) => {
     const before = messages[0]?.id ?? ""
     const response = await fetch(`/api/messages?before=${before}`, { signal })
     if (!response.ok) throw new Error("Could not load messages")
@@ -100,15 +101,15 @@ Use `direction="top"` and prepend older messages with `unshift`. A keyed `{#each
 </div>
 ```
 
-The first request asks for the most recent page. Each page should arrive in chronological order. Here the loader creates its own [controller](#loaderstate) and passes it to `loadOlder`.
+The first request asks for the most recent page. Each page should arrive in chronological order.
 
 ### Horizontal cards
 
-Reuse the [quick start](#quick-start) script and replace the markup. With `direction="right"`, the wrapper arranges cards in a row. To prepend cards, use `direction="left"` and insert them at the start of the array.
+Reuse the [quick start](#quick-start) script and replace the markup. With `direction="right"`, the wrapper arranges cards in a row. `distance={500}` starts loading 500px before the right edge. To prepend cards, use `direction="left"` and insert them at the start of the array.
 
 ```svelte
 <div style="overflow-x: auto">
-  <InfiniteLoader {loaderState} direction="right" triggerLoad={loadMore}>
+  <InfiniteLoader direction="right" distance={500} triggerLoad={loadMore}>
     {#each users as user (user.id)}
       <article style="width: 14rem">{user.name}</article>
     {/each}
@@ -121,7 +122,7 @@ Reuse the [quick start](#quick-start) script and replace the markup. With `direc
 Add `manual` to request one page per click, including the first. Omit the `loadButton` snippet to use the built-in button.
 
 ```svelte
-<InfiniteLoader {loaderState} manual triggerLoad={loadMore}>
+<InfiniteLoader manual triggerLoad={loadMore}>
   {#each users as user (user.id)}
     <div>{user.name}</div>
   {/each}
@@ -141,7 +142,7 @@ Keep your own list markup by placing the loader next to it. Without `children`, 
     <li>{user.name}</li>
   {/each}
 </ul>
-<InfiniteLoader {loaderState} triggerLoad={loadMore} class="feed" />
+<InfiniteLoader triggerLoad={loadMore} class="feed" />
 ```
 
 ### Search and filters
@@ -153,12 +154,12 @@ Pass the search term or a stable filter ID as `resetKey`. When it changes, the l
 
 ```svelte
 <script lang="ts">
-  import { InfiniteLoader, type LoaderState } from "svelte-infinite"
+  import { InfiniteLoader, type LoadHandler } from "svelte-infinite"
 
   let query = $state("")
   let results = $state<{ id: number; title: string }[]>([])
 
-  async function search(state: LoaderState, signal: AbortSignal) {
+  const search: LoadHandler = async (state, signal) => {
     const params = new URLSearchParams({ query, skip: String(results.length) })
     const response = await fetch(`/api/search?${params}`, { signal })
     if (!response.ok) throw new Error("Search failed")
@@ -204,7 +205,7 @@ The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes
 ```svelte
 <script lang="ts">
   import { resolve } from "$app/paths"
-  import { InfiniteLoader, LoaderState } from "svelte-infinite"
+  import { InfiniteLoader, LoaderState, type LoadHandler } from "svelte-infinite"
   import type { PageData, PageProps } from "./$types"
 
   const { data }: PageProps = $props()
@@ -215,7 +216,7 @@ The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes
     return state
   })
 
-  async function loadMore(state: LoaderState, signal: AbortSignal) {
+  const loadMore: LoadHandler = async (state, signal) => {
     const response = await fetch(`${resolve("/api/data")}?skip=${items.length}`, { signal })
     if (!response.ok) throw new Error("Could not load the next page")
 
@@ -313,7 +314,7 @@ By default, five successful automatic loads within two seconds trigger a three-s
 
 ### LoaderState
 
-Create one controller per list with `new LoaderState()`. For preloaded rows, use `new LoaderState({ initiallyLoaded: true })`. An explicit controller supplies its own initial state.
+For external control, import `LoaderState` from `svelte-infinite`, create one `const loaderState = new LoaderState()` per list and pass it to `<InfiniteLoader {loaderState} triggerLoad={loadMore}>`. For preloaded rows, use `new LoaderState({ initiallyLoaded: true })`. An explicit controller supplies its own initial state.
 
 | Method          | Effect                                                                                                           |
 | --------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -328,7 +329,7 @@ Read `status` directly or use the reactive getters `isReady`, `isLoading`, `isCo
 
 ### Snippets and styling
 
-Use [Svelte snippets](https://svelte.dev/docs/svelte/snippet) to customize the controls and messages at the loading edge.
+Use [Svelte snippets](https://svelte.dev/docs/svelte/snippet) to customize the controls and messages at the loading edge. The example below reuses the [quick start](#quick-start) script. You can omit trailing snippet arguments that you don’t use.
 
 | Snippet                         | When it appears                                                                                         |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -341,13 +342,13 @@ Use [Svelte snippets](https://svelte.dev/docs/svelte/snippet) to customize the c
 | `coolingOff()`                  | During a pause triggered by loop protection.                                                            |
 
 ```svelte
-<InfiniteLoader {loaderState} triggerLoad={loadMore}>
+<InfiniteLoader triggerLoad={loadMore}>
   {#each users as user (user.id)}
     <div>{user.name}</div>
   {/each}
   {#snippet loading()}
     <label>
-      {loaderState.isFirstLoad ? "Finding users" : "Loading more users"}
+      Loading users
       <progress></progress>
     </label>
   {/snippet}
