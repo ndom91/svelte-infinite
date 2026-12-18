@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createRawSnippet, flushSync, mount, tick, unmount, type ComponentProps } from "svelte"
+import { fromStore, writable } from "svelte/store"
 import { InfiniteLoader, LoaderState } from "./index.js"
 import { Observer } from "../test/observer"
 
@@ -33,6 +34,122 @@ it("keeps the built-in styles enabled by default with a custom wrapper class", a
   const { component } = renderLoader({ class: "feed" })
   const wrapper = document.querySelector(".infinite-loader-wrapper.feed")!
   expect(wrapper.classList.contains("infinite-loader--unstyled")).toBe(false)
+  expect(wrapper.lastElementChild).toBe(Observer.current.observe.mock.calls[0][0])
+  await unmount(component)
+})
+
+it.each([false, true])("preserves the top position with browser anchoring %s", async (anchored) => {
+  const root = document.createElement("div")
+  let height = 800
+  Object.defineProperty(root, "scrollHeight", { get: () => height })
+  root.scrollTop = 40
+  const { component, triggerLoad } = renderLoader({
+    direction: "top",
+    intersectionOptions: { root }
+  })
+  const observer = Observer.current
+  const wrapper = document.querySelector(".infinite-loader-wrapper")!
+  expect(observer.observe).toHaveBeenCalledWith(wrapper.firstElementChild)
+  expect(observer.options.rootMargin).toBe("200px 0px 0px 0px")
+  triggerLoad.mockImplementationOnce(async () => {
+    height += 300
+    if (anchored) root.scrollTop += 300
+  })
+  observer.intersect()
+  await vi.waitFor(() => expect(Observer.current).not.toBe(observer))
+  expect(root.scrollTop).toBe(340)
+  await unmount(component)
+})
+
+it.each([false, true])(
+  "ignores live appends while prepending (standalone %s)",
+  async (standalone) => {
+    const root = document.createElement("div")
+    const height = vi.spyOn(root, "scrollHeight", "get").mockReturnValue(800)
+    vi.spyOn(root, "clientHeight", "get").mockReturnValue(400)
+    root.scrollTop = 100
+    const { component, triggerLoad } = renderLoader({
+      direction: "top",
+      intersectionOptions: { root },
+      ...(standalone && { children: undefined })
+    })
+    const target = document.querySelector(".infinite-intersection-target")!
+    const list = document.createElement("ul")
+    const row = document.createElement("li")
+    list.append(row)
+    target.after(list)
+    let offset = 120
+    vi.spyOn(list, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, -50, 200, 600))
+    vi.spyOn(row, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(0, offset - root.scrollTop, 200, 60)
+    )
+    triggerLoad.mockImplementationOnce(async () => {
+      offset += 300
+      height.mockReturnValue(1300) // 300 above the row, 200 below it
+    })
+    const observer = Observer.current
+    observer.intersect()
+    await vi.waitFor(() => expect(Observer.current).not.toBe(observer))
+    list.remove()
+    await unmount(component)
+    expect(root.scrollTop).toBe(400)
+  }
+)
+
+it("accounts for scrolling during a top load and stops tracking after it settles", async () => {
+  const root = document.createElement("div")
+  const height = vi.spyOn(root, "scrollHeight", "get").mockReturnValue(800)
+  const remove = vi.spyOn(root, "removeEventListener")
+  const { component, triggerLoad } = renderLoader({
+    direction: "top",
+    intersectionOptions: { root }
+  })
+  triggerLoad.mockImplementationOnce(async () => {
+    root.scrollTop = 90
+    root.dispatchEvent(new Event("scroll"))
+    height.mockReturnValue(1000)
+  })
+  Observer.current.intersect()
+  await vi.waitFor(() => expect(root.scrollTop).toBe(290))
+  expect(remove).toHaveBeenCalledWith("scroll", expect.any(Function))
+  await unmount(component)
+})
+
+it("releases the scroll listener on unmount and lets the controller settle", async () => {
+  const root = document.createElement("div")
+  const remove = vi.spyOn(root, "removeEventListener")
+  const { component, triggerLoad, loaderState } = renderLoader({
+    direction: "top",
+    intersectionOptions: { root }
+  })
+  const request = Promise.withResolvers<void>()
+  triggerLoad.mockReturnValueOnce(request.promise)
+  Observer.current.intersect()
+  await unmount(component)
+  expect(remove).toHaveBeenCalledWith("scroll", expect.any(Function))
+  vi.spyOn(root, "scrollHeight", "get").mockReturnValue(200)
+  request.resolve()
+  await tick()
+  expect(root.scrollTop).toBe(0)
+  expect(loaderState.status).toBe("READY")
+})
+
+it("preserves the document position on a final prepend and respects custom margins", async () => {
+  const root = document.documentElement
+  const height = vi.spyOn(root, "scrollHeight", "get").mockReturnValue(800)
+  const { component, triggerLoad, loaderState } = renderLoader({
+    direction: "top",
+    intersectionOptions: { rootMargin: "50px" }
+  })
+  expect(Observer.current.options.rootMargin).toBe("50px")
+  triggerLoad.mockImplementationOnce(async () => {
+    height.mockReturnValue(1000)
+    loaderState.loaded()
+    loaderState.complete()
+  })
+  Observer.current.intersect()
+  await vi.waitFor(() => expect(root.scrollTop).toBe(200))
+  root.scrollTop = 0
   await unmount(component)
 })
 
@@ -51,6 +168,36 @@ it("keeps the target and loading behavior in unstyled mode", async () => {
   expect(target.getAttribute("aria-busy")).toBe("false")
   await unmount(component)
 })
+
+it.each([false, true])(
+  "renders only the target without children (unstyled %s)",
+  async (unstyled) => {
+    const { component, loaderState, triggerLoad } = renderLoader({
+      children: undefined,
+      unstyled,
+      class: "feed compact",
+      loading: createRawSnippet(() => ({ render: () => "<span>Fetching</span>" }))
+    })
+    expect(document.querySelector(".infinite-loader-wrapper")).toBeNull()
+    const target = document.querySelector("body > .infinite-intersection-target.feed.compact")!
+    expect(target.classList.contains("infinite-loader--unstyled")).toBe(unstyled)
+    expect(Observer.current.observe).toHaveBeenCalledWith(target)
+    const request = Promise.withResolvers<void>()
+    triggerLoad.mockReturnValueOnce(request.promise)
+    Observer.current.intersect()
+    flushSync()
+    expect(target.textContent).toContain("Fetching")
+    loaderState.error()
+    request.resolve()
+    await tick()
+    triggerLoad.mockImplementationOnce(async () => loaderState.complete())
+    target.querySelector("button")!.click()
+    await tick()
+    expect(triggerLoad).toHaveBeenCalledTimes(2)
+    expect(target.textContent).toContain("No results")
+    await unmount(component)
+  }
+)
 
 it("waits for the pending load and rechecks the target even when it stayed visible", async () => {
   const { triggerLoad, component } = renderLoader()
@@ -75,6 +222,39 @@ it("waits for the pending load and rechecks the target even when it stayed visib
   await unmount(component)
   expect(Observer.current.disconnect).toHaveBeenCalledOnce()
 })
+
+it.each(["top", "bottom"] as const)(
+  "fills a short list from the %s without scrolling",
+  async (direction) => {
+    let pages = 0
+    // Browsers report the initial intersection each time a target is observed.
+    const observe = vi.fn(function (this: Observer) {
+      queueMicrotask(() => this.intersect(pages < 3))
+    })
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class extends Observer {
+        observe = observe
+      }
+    )
+    const { component, loaderState, triggerLoad } = renderLoader({ direction })
+    triggerLoad.mockImplementation(async () => {
+      pages++
+      loaderState.loaded()
+    })
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledTimes(4))
+    expect(pages).toBe(3)
+
+    const observer = Observer.current
+    triggerLoad.mockImplementationOnce(async () => loaderState.complete())
+    observer.intersect()
+    await tick()
+    expect(observer.disconnect).toHaveBeenCalledOnce()
+    expect(observe).toHaveBeenCalledTimes(4)
+    expect(document.body.textContent).toContain("No more data")
+    await unmount(component)
+  }
+)
 
 it("offers a manual retry on rejection and stops observing on completion until reset", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {})
@@ -101,6 +281,120 @@ it("offers a manual retry on rejection and stops observing on completion until r
   expect(document.body.textContent).toContain("No results")
   await unmount(component)
 })
+
+it("resets on a changed key without disturbing initial or unchanged data", async () => {
+  const query = writable("first")
+  const key = fromStore(query)
+  const loaderState = new LoaderState()
+  loaderState.loaded()
+  loaderState.complete()
+  const component = mount(InfiniteLoader, {
+    target: document.body,
+    props: {
+      loaderState,
+      get resetKey() {
+        return key.current
+      },
+      triggerLoad: async () => loaderState.complete(),
+      children: createRawSnippet(() => ({ render: () => "<span>List</span>" }))
+    }
+  })
+  flushSync()
+  expect(document.body.textContent).toContain("No more data")
+  query.set("first")
+  flushSync()
+  expect(loaderState.resetVersion).toBe(0)
+  query.set("second")
+  flushSync()
+  expect(loaderState.resetVersion).toBe(1)
+  expect(loaderState.isFirstLoad).toBe(true)
+  Observer.current.intersect()
+  await tick()
+  expect(document.body.textContent).toContain("No results")
+  await unmount(component)
+})
+
+it("keeps a top retry pending when reset and retry happen in the same event", async () => {
+  const root = document.createElement("div")
+  const height = vi.spyOn(root, "scrollHeight", "get").mockReturnValue(800)
+  let retry!: () => Promise<void>
+  const { component, loaderState, triggerLoad } = renderLoader({
+    direction: "top",
+    intersectionOptions: { root },
+    error: createRawSnippet<[() => Promise<void>]>((getRetry) => {
+      retry = getRetry()
+      return { render: () => "<span>Retry</span>" }
+    })
+  })
+  loaderState.error()
+  flushSync()
+  const request = Promise.withResolvers<void>()
+  triggerLoad.mockImplementationOnce(() => {
+    loaderState.loaded()
+    return request.promise
+  })
+  loaderState.reset()
+  const loading = retry()
+  flushSync()
+  root.scrollTop = 90
+  root.dispatchEvent(new Event("scroll"))
+  Observer.current.intersect()
+  height.mockReturnValue(1000)
+  request.resolve()
+  await loading
+  await unmount(component)
+  expect(triggerLoad).toHaveBeenCalledOnce()
+  expect(root.scrollTop).toBe(290)
+})
+
+it("rechecks a ready target and clears load history and cooldown on reset", async () => {
+  vi.useFakeTimers()
+  const { component, loaderState } = renderLoader({ loopMaxCalls: 2 })
+  Observer.current.intersect()
+  await tick()
+  const ready = Observer.current
+  loaderState.reset()
+  flushSync()
+  expect(Observer.current).not.toBe(ready)
+  Observer.current.intersect()
+  await tick()
+  expect(document.body.textContent).not.toContain("Potential loop")
+  const observer = Observer.current
+  observer.intersect()
+  await tick()
+  expect(document.body.textContent).toContain("Potential loop")
+  loaderState.reset()
+  flushSync()
+  expect(document.body.textContent).not.toContain("Potential loop")
+  expect(Observer.current).not.toBe(observer)
+  expect(vi.getTimerCount()).toBe(0)
+  await unmount(component)
+})
+
+it.each(["resolve", "reject"] as const)(
+  "ignores an old request that settles after reset (%s)",
+  async (settle) => {
+    const { component, loaderState, triggerLoad } = renderLoader()
+    const old = Promise.withResolvers<void>()
+    const current = Promise.withResolvers<void>()
+    triggerLoad.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise)
+    Observer.current.intersect()
+    flushSync()
+    loaderState.reset()
+    flushSync()
+    Observer.current.intersect()
+    expect(triggerLoad).toHaveBeenCalledTimes(2)
+    old[settle]()
+    await tick()
+    expect(loaderState.status).toBe("LOADING")
+    expect(loaderState.isFirstLoad).toBe(true)
+    current.resolve()
+    await tick()
+    expect(loaderState.status).toBe("READY")
+    expect(loaderState.isFirstLoad).toBe(false)
+    await unmount(component)
+  }
+)
 
 it("counts successful loads in a rolling window and resumes after cooldown", async () => {
   vi.useFakeTimers()

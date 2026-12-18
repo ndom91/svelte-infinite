@@ -1,16 +1,23 @@
 <script lang="ts">
-  import { onDestroy, type Snippet } from "svelte"
+  import { onDestroy, tick, untrack, type Snippet } from "svelte"
   import { STATUS, type LoaderState } from "./loaderState.svelte.js"
 
   type InfiniteLoaderProps = {
+    /** Classes for the wrapper, or the target when used standalone. */
     class?: string
+    /** Load at the bottom by default. Use top when prepending older items. */
+    direction?: "top" | "bottom"
+    /** Changing this value resets the controller and rechecks the target. */
+    resetKey?: unknown
     triggerLoad: () => Promise<void>
     loopTimeout?: number
     loopDetectionTimeout?: number
     loopMaxCalls?: number
+    /** Defaults to a 200px margin at the loading edge. Set root for nested scrollers. */
     intersectionOptions?: IntersectionObserverInit
     loaderState: LoaderState
-    children: Snippet
+    /** Omit to render just the target and status UI next to your list. */
+    children?: Snippet
     loading?: Snippet
     noResults?: Snippet
     noData?: Snippet
@@ -21,6 +28,8 @@
 
   const {
     class: className,
+    direction = "bottom",
+    resetKey,
     triggerLoad,
     loopTimeout = 3000,
     loopDetectionTimeout = 2000,
@@ -36,7 +45,15 @@
     unstyled = false
   }: InfiniteLoaderProps = $props()
 
-  let pending = $state(false)
+  let targetNode: HTMLDivElement
+  let request = $state.raw<{
+    state: LoaderState
+    version: number
+    position?: ReturnType<typeof trackPosition>
+  }>()
+  const pending = $derived(
+    request?.state === loaderState && request.version === loaderState.resetVersion
+  )
   let coolingOff = $state(false)
   let loadTimes: number[] = []
   let coolingOffTimer: ReturnType<typeof setTimeout> | undefined
@@ -45,6 +62,30 @@
   const showLoading = $derived(loaderState.status === STATUS.LOADING)
   const showError = $derived(loaderState.status === STATUS.ERROR)
   const complete = $derived(loaderState.status === STATUS.COMPLETE)
+
+  let previousKey = untrack(() => resetKey)
+  $effect.pre(() => {
+    if (!Object.is(previousKey, resetKey)) {
+      previousKey = resetKey
+      loaderState.reset()
+    }
+  })
+
+  // Reset even when the controller was already READY or a request is still in flight.
+  $effect.pre(() => {
+    const state = loaderState
+    const version = state.resetVersion
+    coolingOff = false
+    loadTimes = []
+    return () => {
+      clearTimeout(coolingOffTimer)
+      // A retry can already belong to the next version before this cleanup runs.
+      if (request?.state === state && request.version === version) {
+        request.position?.stop()
+        request = undefined
+      }
+    }
+  })
 
   function trackLoad() {
     if (destroyed || loaderState.status !== STATUS.READY) return
@@ -61,6 +102,52 @@
     }
   }
 
+  function scrollRoot() {
+    const root = intersectionOptions.root ?? document
+    return root instanceof Document ? (root.scrollingElement ?? root.documentElement) : root
+  }
+
+  // Look inside list containers as well as directly rendered rows.
+  function visibleAnchor(start: Element | null, top: number, bottom: number): Element | null {
+    for (let node = start; node; node = node.nextElementSibling) {
+      const rect = node.getBoundingClientRect()
+      if (rect.height && rect.bottom > top && rect.top < bottom) {
+        return visibleAnchor(node.firstElementChild, top, bottom) ?? node
+      }
+    }
+    return null
+  }
+
+  function trackPosition() {
+    const root = scrollRoot()
+    const scroller = intersectionOptions.root ?? document
+    const viewportTop = () => (scroller instanceof Document ? 0 : root.getBoundingClientRect().top)
+    const top = viewportTop()
+    const anchor = visibleAnchor(targetNode.nextElementSibling, top, top + root.clientHeight)
+    let offset = 0
+    let distanceFromEnd = 0
+    // The reader can keep scrolling while the request is in flight.
+    const savePosition = () => {
+      if (anchor) offset = anchor.getBoundingClientRect().top - viewportTop()
+      distanceFromEnd = root.scrollHeight - root.scrollTop
+    }
+    savePosition()
+    scroller.addEventListener("scroll", savePosition)
+
+    return {
+      stop: () => scroller.removeEventListener("scroll", savePosition),
+      restore() {
+        if (direction !== "top" || root !== scrollRoot()) return
+        // Only compensate for movement above the reader that the browser didn't handle.
+        if (anchor?.isConnected) {
+          root.scrollTop += anchor.getBoundingClientRect().top - viewportTop() - offset
+        } else {
+          root.scrollTop = root.scrollHeight - distanceFromEnd
+        }
+      }
+    }
+  }
+
   async function attemptLoad() {
     const state = loaderState
     if (
@@ -72,36 +159,53 @@
       return
     }
 
-    pending = true
+    const version = state.resetVersion
+    request?.position?.stop()
+    const position = direction === "top" ? trackPosition() : undefined
+    const current = { state, version, position }
+    request = current
+    const isCurrent = () => !destroyed && request === current && pending
     state.status = STATUS.LOADING
     try {
       await triggerLoad()
+      if (state.resetVersion !== version) return
       if (state.status === STATUS.LOADING) state.loaded()
-      if (state === loaderState) trackLoad()
+      if (!isCurrent()) return
+      trackLoad()
+      if (position && !showError) {
+        await tick()
+        if (isCurrent()) position.restore()
+      }
     } catch (error) {
+      if (state.resetVersion !== version) return
       console.error(error)
       state.error()
     } finally {
-      pending = false
+      if (request === current) {
+        position?.stop()
+        request = undefined
+      }
     }
   }
 
   onDestroy(() => {
     destroyed = true
-    clearTimeout(coolingOffTimer)
   })
 
   function observeIntersection(node: HTMLElement) {
     // Re-observe after each load so a short page can still fill the viewport.
     if (pending || coolingOff || loaderState.status !== STATUS.READY) return
 
+    const version = loaderState.resetVersion
     let active = true
     const observer = new IntersectionObserver(
       (entries) => {
-        if (active && entries.at(-1)?.isIntersecting) void attemptLoad()
+        if (active && version === loaderState.resetVersion && entries.at(-1)?.isIntersecting) {
+          void attemptLoad()
+        }
       },
       {
-        rootMargin: "0px 0px 200px 0px",
+        rootMargin: direction === "top" ? "200px 0px 0px 0px" : "0px 0px 200px 0px",
         ...intersectionOptions
       }
     )
@@ -114,11 +218,14 @@
   }
 </script>
 
-<div class={["infinite-loader-wrapper", className, { "infinite-loader--unstyled": unstyled }]}>
-  {@render children()}
-
+{#snippet target()}
   <div
-    class="infinite-intersection-target"
+    bind:this={targetNode}
+    class={[
+      "infinite-intersection-target",
+      !children && className,
+      { "infinite-loader--unstyled": unstyled }
+    ]}
     aria-busy={showLoading}
     aria-live="polite"
     {@attach observeIntersection}
@@ -165,54 +272,68 @@
       {/if}
     {/if}
   </div>
-</div>
+{/snippet}
+
+{#if children}
+  <div class={["infinite-loader-wrapper", className, { "infinite-loader--unstyled": unstyled }]}>
+    {#if direction === "top"}
+      {@render target()}
+    {/if}
+    {@render children()}
+    {#if direction === "bottom"}
+      {@render target()}
+    {/if}
+  </div>
+{:else}
+  {@render target()}
+{/if}
 
 <style>
   .infinite-loader-wrapper:where(:not(.infinite-loader--unstyled)) {
     width: 100%;
+  }
 
-    > .infinite-intersection-target {
-      width: 100%;
-      min-height: 1px;
+  .infinite-intersection-target:where(:not(.infinite-loader--unstyled)) {
+    width: 100%;
+    min-height: 1px;
+    display: flex;
+    padding-block: 2rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    > :where(.infinite-loading, .infinite-no-results, .infinite-no-data) {
+      font-size: 1.5rem;
+    }
+
+    > :where(.infinite-cooling-off) {
+      font-size: 1.25rem;
+    }
+
+    > :where(.infinite-error) {
       display: flex;
-      padding-block: 2rem;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
+      gap: 1rem;
+      font-size: 1.5rem;
+      margin-block: 1rem;
 
-      > :where(.infinite-loading, .infinite-no-results, .infinite-no-data) {
-        font-size: 1.5rem;
+      > .infinite-error__label {
+        color: crimson;
       }
 
-      > :where(.infinite-cooling-off) {
-        font-size: 1.25rem;
+      > .infinite-error__btn {
+        color: white;
+        background-color: #333;
+        padding-inline: 1.5rem;
+        padding-block: 0.75rem;
+        border-radius: 0.25rem;
+        border: none;
+        transition: background-color 0.3s;
+        line-height: normal;
       }
-
-      > :where(.infinite-error) {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-        font-size: 1.5rem;
-        margin-block: 1rem;
-
-        > .infinite-error__label {
-          color: crimson;
-        }
-
-        > .infinite-error__btn {
-          color: white;
-          background-color: #333;
-          padding-inline: 1.5rem;
-          padding-block: 0.75rem;
-          border-radius: 0.25rem;
-          border: none;
-          transition: background-color 0.3s;
-          line-height: normal;
-        }
-        > .infinite-error__btn:hover {
-          cursor: pointer;
-          background-color: #222;
-        }
+      > .infinite-error__btn:hover {
+        cursor: pointer;
+        background-color: #222;
       }
     }
   }

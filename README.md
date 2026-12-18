@@ -11,11 +11,11 @@
 [![](https://img.shields.io/npm/dm/svelte-infinite?style=for-the-badge&labelColor=black&color=black)](https://npmjs.org/packages/svelte-infinite)
 [![](https://img.shields.io/badge/demo-black?style=for-the-badge&logo=&logoColor=white&labelColor=black&color=black)](https://svelte-5-infinite.vercel.app)
 
-✨ Flexible  
-⏰ Infinite Loop Detection  
-📣 Control Loader State  
-🔎 `IntersectionObserver` based  
-🔥 Using Runes and Snippets  
+↕️ Load at the top or bottom of a list<br>
+🔎 Fill short pages automatically with `IntersectionObserver`<br>
+🔄 Reset on filter changes with `resetKey`<br>
+⏰ Pause rapid requests with configurable loop detection<br>
+🔥 Use Svelte 5 snippets with a wrapped list or a standalone loader<br>
 🧑‍🔧 **Demo**: [svelte-5-infinite.vercel.app](https://svelte-5-infinite.vercel.app)
 
 > [!WARNING]
@@ -109,9 +109,110 @@ The [demo](https://github.com/ndom91/svelte-infinite/tree/main/src/routes) rende
 
 ## ♾️ Usage
 
-`InfiniteLoader` observes a target after the list. When it enters the configured margin, the loader calls `triggerLoad`. After each successful load it checks the target again, so a short page can fill the viewport without another scroll. Call `complete()` when there is nothing left to fetch.
+`InfiniteLoader` observes a target after the list by default. When it enters the configured margin, the loader calls `triggerLoad`. After each successful load it checks the target again, so a short page can fill the viewport without another scroll. Call `complete()` when there is nothing left to fetch.
 
 A rejected promise or a call to `error()` pauses automatic loading until the user retries or you reset the controller.
+
+### Loading older items at the top
+
+Use `direction="top"` for a message history. Prepend the older messages before the promise resolves. For a nested scrolling element, pass it as `intersectionOptions.root` so the loader adjusts the correct element.
+
+Use a keyed `{#each}` block with stable IDs. The loader keeps a visible item in place as Svelte inserts older rows, even if new messages arrive below it during the request. If no visible element survives the update, the loader falls back to the change in scroll height.
+
+This example expects each page in chronological order, starting with the most recent page. An empty page ends the history.
+
+```svelte
+<script lang="ts">
+  import { InfiniteLoader, LoaderState } from "svelte-infinite"
+
+  const loaderState = new LoaderState()
+  const messages = $state<{ id: number; body: string }[]>([])
+  let container = $state<HTMLDivElement>()
+
+  async function loadOlder() {
+    const before = messages[0]?.id ?? ""
+    const response = await fetch(`/api/messages?before=${before}`)
+    if (!response.ok) return loaderState.error()
+
+    const older: typeof messages = await response.json()
+    if (!older.length) return loaderState.complete()
+    messages.unshift(...older)
+    loaderState.loaded()
+  }
+</script>
+
+<div style="max-height: 60vh; overflow-y: auto" bind:this={container}>
+  <InfiniteLoader
+    {loaderState}
+    triggerLoad={loadOlder}
+    direction="top"
+    intersectionOptions={{ root: container }}
+  >
+    {#each messages as message (message.id)}
+      <p>{message.body}</p>
+    {/each}
+  </InfiniteLoader>
+</div>
+```
+
+### Standalone loader
+
+Omit `children` to render just the target and its status UI. Named snippets such as `loading` and `error` still work. Place the loader after the list for bottom loading or before it with `direction="top"` for top loading. This variation on the getting started example keeps the target outside the `<ul>`.
+
+```svelte
+<ul>
+  {#each users as user (user.id)}
+    <li>{user.name}</li>
+  {/each}
+</ul>
+<InfiniteLoader {loaderState} triggerLoad={loadMore} class="feed" />
+```
+
+### Resetting a filtered list
+
+Pass a query, filter or tab ID as `resetKey`. Changing the key resets the controller and rechecks the target. The initial key leaves server-rendered state intact. Clear your own items and pagination when changing filters.
+
+Resetting doesn't cancel the request. The loader ignores an old promise's return or rejection. Check `resetVersion` before writing results or calling controller methods so a slow response can't overwrite a newer search.
+
+```svelte
+<script lang="ts">
+  import { InfiniteLoader, LoaderState } from "svelte-infinite"
+
+  const loaderState = new LoaderState()
+  let query = $state("")
+  let results = $state<{ id: number; title: string }[]>([])
+
+  async function loadMore() {
+    const version = loaderState.resetVersion
+    const params = new URLSearchParams({ query, skip: String(results.length) })
+    const response = await fetch(`/api/search?${params}`)
+    if (!response.ok) throw new Error("Search failed")
+
+    const page: typeof results = await response.json()
+    if (version !== loaderState.resetVersion) return
+    if (!page.length) return loaderState.complete()
+    results.push(...page)
+    loaderState.loaded()
+  }
+</script>
+
+<label>
+  Search
+  <input
+    type="search"
+    value={query}
+    oninput={(event) => {
+      query = event.currentTarget.value
+      results = []
+    }}
+  />
+</label>
+<InfiniteLoader {loaderState} triggerLoad={loadMore} resetKey={query}>
+  {#each results as result (result.id)}
+    <p>{result.title}</p>
+  {/each}
+</InfiniteLoader>
+```
 
 ### `loaderState` Controller
 
@@ -124,7 +225,7 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
 - `loaderState.complete()`
   - Designed to be called when you've reached the end of your list and there are no more items to fetch. This will render "No results" (or `noResults`) if no page has loaded yet; otherwise it renders "No more data" (or `noData`).
 - `loaderState.reset()`
-  - Designed to be called when you want to reset the state of the `InfiniteLoader` to its initial state, for example if there is a search input tied to your data and the user enters a new query.
+  - Restores the initial state, clears the cooldown and load history, and rechecks the target. Each reset increments the read-only `loaderState.resetVersion`.
 
 ### `InfiniteLoader` Props
 
@@ -132,9 +233,13 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
   - A separate instance of the `LoaderState` class for each list.
 - `triggerLoad: () => Promise<void>` - **required**
   - The async function to call when we should attempt to load more data to show.
-- `intersectionOptions: `[`IntersectionObserverInit`](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options)` = { rootMargin: "0px 0px 200px 0px" }` - optional
-  - The options to pass to the `IntersectionObserver` instance. See [MDN](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options) for more details. The default `rootMargin` value will cause the target to intersect 200px earlier and trigger the `loadMore` function before it actually intersects with the root element (window by default). This has the effect of beginning to load the next page of data before the user has actually reached the current bottom of the list, making the experience feel more smooth.
-  - If you are using a separate scroll container (element with `overflow-y: scroll`) other than the window / viewport, then it might be necessary for you to also pass a [custom `root` element](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/root) here.
+- `direction: "top" | "bottom" = "bottom"` - optional
+  - Places the target before or after the items. Top loading defaults to a `rootMargin` of `"200px 0px 0px 0px"`. An explicit `rootMargin` takes precedence in either direction.
+- `resetKey: unknown` - optional
+  - Calls `loaderState.reset()` when the key changes according to `Object.is`. Use a stable value such as a search string or tab ID.
+- `intersectionOptions` ([`IntersectionObserverInit`](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options)) - optional
+  - The default `rootMargin` starts fetching 200px before the loading edge reaches the viewport. It is `"0px 0px 200px 0px"` for bottom loading and `"200px 0px 0px 0px"` for top loading. Set `rootMargin: "0px"` to wait until the target is visible.
+  - Pass the scrolling element as `root` for a nested list. The default is the viewport.
 - `loopTimeout: number = 3000` - optional
   - Length of the cool down period (in milliseconds).
 - `loopDetectionTimeout: number = 2000` - optional
@@ -144,11 +249,11 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
 - `unstyled: boolean = false` - optional
   - Disables the built-in styles for this loader while keeping its class names, snippets, and scroll behavior. You can style the target with `.infinite-intersection-target` in your own CSS.
 - `class: string` - optional
-  - Adds classes to the outer `.infinite-loader-wrapper` in either mode, for example `<InfiniteLoader {loaderState} triggerLoad={loadMore} class="feed" unstyled>…</InfiniteLoader>`.
+  - Adds classes to the outer `.infinite-loader-wrapper` or directly to the `.infinite-intersection-target` in standalone mode. Works with `unstyled`.
 
 ### `InfiniteLoader` Snippets
 
-Snippets [replace slots](https://svelte.dev/docs/svelte/snippet#Snippets-and-slots) in Svelte 5, and as such are used here to customize the content shown at the bottom of the scroller in various states. The `InfiniteLoader` component has 5 snippet "slots" available.
+Snippets [replace slots](https://svelte.dev/docs/svelte/snippet#Snippets-and-slots) in Svelte 5. The following snippets customize the content shown at the loading edge of the list.
 
 - `loading`
   - Shown while calling `triggerLoad` and waiting on a response.
@@ -191,8 +296,8 @@ npm trust github svelte-infinite --repo ndom91/svelte-infinite --file publish.ym
 No npm token is needed in GitHub. To release from a clean, up-to-date `main`, choose an unused version and push the version commit before the tag.
 
 ```bash
-version=0.7.2 # Example only. Set this to the next release version.
-npm version "$version"
+npm version minor # Use patch for a bug-fix release.
+version=$(node -p "require('./package.json').version")
 git push origin main
 git push origin "refs/tags/v$version"
 ```
