@@ -341,14 +341,32 @@ For external control, import `LoaderState` from `svelte-infinite`, create one `c
 
 | Method          | Effect                                                                                                            |
 | --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `load()`        | Load one page when ready in either mode, even if the target is off screen.                                        |
+| `retry()`       | Retry a failed load. Ignored unless the controller is in `ERROR`.                                                 |
 | `loaded()`      | Mark a page as successful and return to `READY`. Pass `loaded({ complete: true })` to mark a nonempty final page. |
 | `complete()`    | Stop fetching. Show `noResults` before the first successful page or `noData` after it.                            |
 | `error(cause?)` | Enter `ERROR` and offer a retry. The optional cause can be any value.                                             |
 | `reset()`       | Cancel pending work, clear the cooldown and load history, and start a fresh list.                                 |
 
+Both `load()` and `retry()` return `Promise<void>`. They share the built-in controls’ request checks and error handling. Calls are ignored before mount, after unmount, while disabled, while a request is pending or after completion. In automatic mode, `load()` also respects loop protection. When replacing a controller, wait for Svelte’s `tick()` before calling the new one.
+
 If a promise resolves to an object with `complete: true`, `.then(state.loaded)` now marks the page as final. Use `.then(() => state.loaded())` to ignore the resolved value.
 
-Read `status` directly or use the reactive getters `isReady`, `isLoading`, `isComplete` and `isError`. They reflect the matching status. A callback can call `loaded()` before it settles, so use the snippet’s `disabled` argument to decide whether a button is available.
+Read `status` directly or use the reactive getters `isReady`, `isLoading`, `isComplete` and `isError`. They reflect the matching status. `isPending` stays true until the request finishes or is canceled, even if the handler calls `loaded()` or `error()` early. `isCoolingOff` tracks automatic loop protection pauses.
+
+For controls outside the loader, use `canLoad` and `canRetry`. Both are reactive and start out false during server rendering. This example uses the [quick start](#quick-start) script with an imported `LoaderState` and `const loaderState = new LoaderState()`.
+
+```svelte
+<button type="button" disabled={!loaderState.canLoad} onclick={loaderState.load}>
+  Load next page
+</button>
+<InfiniteLoader {loaderState} triggerLoad={loadMore} manual>
+  {#each users as user (user.id)}
+    <div>{user.name}</div>
+  {/each}
+  {#snippet loadButton()}{/snippet}
+</InfiniteLoader>
+```
 
 `hasResults` is the inverse of `isFirstLoad`. It tracks successful or preloaded pages even after an error or completion. It does not inspect your array. Calling `reset()` immediately aborts the pending request’s signal and increments the read-only `resetVersion`.
 

@@ -1,6 +1,11 @@
 <script lang="ts">
   import { tick, untrack, type Snippet } from "svelte"
-  import { LoaderState, createRequests, type LoadHandler } from "./loaderState.svelte.js"
+  import {
+    LoaderState,
+    connectLoader,
+    createRequests,
+    type LoadHandler
+  } from "./loaderState.svelte.js"
   import { createLoopGuard } from "./loopGuard.svelte.js"
   import { directions, findScrollContainer, loadingMargin, trackPosition } from "./scroll.js"
 
@@ -109,6 +114,14 @@
     return manual ? undefined : createLoopGuard()
   })
   $effect.pre(() => loop?.dispose)
+
+  connectLoader({
+    getState: () => loaderState,
+    attemptLoad,
+    canLoad,
+    pending: () => requests.busy,
+    coolingOff: () => loop?.coolingOff ?? false
+  })
 
   const { horizontal, prepend } = $derived(directions[direction])
 

@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest"
 import { createRawSnippet, flushSync, tick } from "svelte"
+import { LoaderState, LoadResult } from "./index.js"
 import { Observer } from "../test/observer"
 import { renderLoader } from "../test/loader.svelte.js"
 
@@ -224,4 +225,118 @@ it("keeps the manual button disabled when loaded() precedes settlement", async (
   page.resolve()
   await tick()
   expect(button.disabled).toBe(false)
+})
+
+it.each([true, false])(
+  "shares request guards with external controls (manual %s)",
+  async (manual) => {
+    const { loaderState: state, triggerLoad, props } = renderLoader({ manual, disabled: true })
+    const { load, retry } = state
+    expect(state.canLoad).toBe(false)
+    await load()
+    props.disabled = false
+    flushSync()
+    expect(state.canLoad).toBe(true)
+    expect(state.canRetry).toBe(false)
+    await retry()
+    expect(triggerLoad).not.toHaveBeenCalled()
+
+    const request = Promise.withResolvers<void>()
+    triggerLoad.mockImplementationOnce((current) => {
+      current.loaded()
+      return request.promise
+    })
+    const pending = load()
+    expect(state.isLoading).toBe(false)
+    expect(state.isPending).toBe(true)
+    expect(state.canLoad).toBe(false)
+    if (!manual) Observer.current.intersect()
+    await load()
+    expect(triggerLoad).toHaveBeenCalledOnce()
+    request.resolve()
+    await pending
+    expect(state.isPending).toBe(false)
+    expect(state.canLoad).toBe(true)
+
+    triggerLoad.mockImplementationOnce((current) => current.error("offline"))
+    await load()
+    expect(state.canLoad).toBe(false)
+    expect(state.canRetry).toBe(true)
+    await load()
+    props.disabled = true
+    flushSync()
+    await retry()
+    expect(state.canRetry).toBe(false)
+    expect(triggerLoad).toHaveBeenCalledTimes(2)
+    props.disabled = false
+    flushSync()
+    triggerLoad.mockReturnValueOnce(LoadResult.complete)
+    await retry()
+    expect(state.isComplete).toBe(true)
+    expect(state.canLoad).toBe(false)
+    expect(state.canRetry).toBe(false)
+    await load()
+    await retry()
+    expect(triggerLoad).toHaveBeenCalledTimes(3)
+  }
+)
+
+it("disconnects external controls on replacement and unmount", async () => {
+  const { loaderState: old, triggerLoad, props, destroy } = renderLoader({ manual: true })
+  const next = new LoaderState()
+  expect(next.canLoad).toBe(false)
+  await next.load()
+  props.loaderState = next
+  const stale = old.load()
+  flushSync()
+  await stale
+  expect(old.canLoad).toBe(false)
+  await old.load()
+  expect(triggerLoad).not.toHaveBeenCalled()
+  await next.load()
+  expect(triggerLoad.mock.calls[0][0]).toBe(next)
+  await destroy()
+  expect(next.canLoad).toBe(false)
+  next.error()
+  expect(next.canRetry).toBe(false)
+  await next.retry()
+  expect(triggerLoad).toHaveBeenCalledOnce()
+})
+
+it("keeps a new programmatic load pending when the old request settles after reset", async () => {
+  const { loaderState: state, triggerLoad } = renderLoader({ manual: true })
+  const stale = Promise.withResolvers<LoadResult>()
+  const fresh = Promise.withResolvers<void>()
+  triggerLoad.mockReturnValueOnce(stale.promise).mockReturnValueOnce(fresh.promise)
+  const first = state.load()
+  state.reset()
+  expect(state.isPending).toBe(false)
+  const second = state.load()
+  stale.resolve(LoadResult.complete)
+  await first
+  expect(state.isPending).toBe(true)
+  expect(state.isLoading).toBe(true)
+  fresh.resolve()
+  await second
+  expect(state.canLoad).toBe(true)
+})
+
+it("updates external controls as a cooldown starts, expires or resets", async () => {
+  vi.useFakeTimers()
+  const { loaderState: state, triggerLoad, destroy } = renderLoader({ loopMaxCalls: 1 })
+  await state.load()
+  expect(state.isCoolingOff).toBe(true)
+  expect(state.canLoad).toBe(false)
+  await state.load()
+  expect(triggerLoad).toHaveBeenCalledOnce()
+  vi.advanceTimersByTime(3000)
+  expect(state.isCoolingOff).toBe(false)
+  expect(state.canLoad).toBe(true)
+  await state.load()
+  state.reset()
+  expect(state.isCoolingOff).toBe(false)
+  await state.load()
+  expect(state.isCoolingOff).toBe(true)
+  await destroy()
+  expect(state.isCoolingOff).toBe(false)
 })

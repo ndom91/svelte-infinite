@@ -27,6 +27,7 @@ Keep SvelteKit imports and demo-specific data fetching out of `src/lib`.
 - Each list owns a separate controller. Both private and caller-supplied controllers must work.
 - Pass the active controller and a fresh `AbortSignal` to `triggerLoad`. Preserve zero-argument callbacks.
 - Accept synchronous and asynchronous handlers. Apply returned `LoadResult` values only to the current request while still loading. Explicit controller updates take precedence.
+- Route controller `load()` and `retry()` through the same checks as the built-in controls. Disconnect on replacement or unmount. Keep `isPending` independent of the status while a handler is settling.
 - Allow one pending request per controller version, even if the callback calls `loaded()` before its promise settles.
 - Abort on reset, controller replacement and unmount. An old request must never clear a newer retry or report an error for it.
 - A changed `resetKey` and a manual `reset()` clear load history and cooldowns. Preserve a retry started in the same event.

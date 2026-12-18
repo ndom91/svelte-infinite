@@ -1,7 +1,29 @@
 import { onDestroy, untrack } from "svelte"
+import { SvelteMap } from "svelte/reactivity"
 
 // Reset must cancel work before an already queued response can run.
 const cancelOnReset = new WeakMap<LoaderState, () => void>()
+
+type Controls = {
+  getState: () => LoaderState
+  attemptLoad: () => Promise<void>
+  canLoad: () => boolean
+  pending: () => boolean
+  coolingOff: () => boolean
+}
+
+// Register only on the client. A retained controller must never operate its replacement.
+const mounted = new SvelteMap<LoaderState, Controls>()
+
+export function connectLoader(controls: Controls) {
+  $effect(() => {
+    const state = controls.getState()
+    mounted.set(state, controls)
+    return () => {
+      if (mounted.get(state) === controls) mounted.delete(state)
+    }
+  })
+}
 
 export const STATUS = {
   READY: "READY",
@@ -60,6 +82,41 @@ export class LoaderState {
   /** True while the controller reports LOADING. */
   get isLoading() {
     return this.status === STATUS.LOADING
+  }
+
+  get #controls() {
+    const controls = mounted.get(this)
+    return controls?.getState() === this ? controls : undefined
+  }
+
+  /** True until the active request finishes, even after an early loaded() or error(). */
+  get isPending() {
+    return this.#controls?.pending() ?? false
+  }
+
+  /** True during an automatic loop protection pause. */
+  get isCoolingOff() {
+    return this.#controls?.coolingOff() ?? false
+  }
+
+  /** Whether load() can start a page now. False until mounted. */
+  get canLoad() {
+    return this.isReady && (this.#controls?.canLoad() ?? false)
+  }
+
+  /** Whether retry() can retry a failed page now. False until mounted. */
+  get canRetry() {
+    return this.isError && (this.#controls?.canLoad() ?? false)
+  }
+
+  /** Request a page from a ready loader in either mode. Ignored when unavailable. */
+  load = async () => {
+    await untrack(() => this.isReady && this.#controls?.attemptLoad())
+  }
+
+  /** Retry a failed page. Ignored when unavailable or when there is no error. */
+  retry = async () => {
+    await untrack(() => this.isError && this.#controls?.attemptLoad())
   }
 
   /** True when the end of the list has been reached. */
