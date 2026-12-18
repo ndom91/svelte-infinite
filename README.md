@@ -352,40 +352,6 @@ pnpm build
 
 [Report a bug](https://github.com/ndom91/svelte-infinite/issues/new) · [Browse issues](https://github.com/ndom91/svelte-infinite/issues) · [Migration guide for v0.5.0](https://github.com/ndom91/svelte-infinite/pull/12)
 
-### Publishing to npm
-
-<details>
-<summary>Maintainer setup, release steps and retries</summary>
-
-[Publish to npm and GitHub](https://github.com/ndom91/svelte-infinite/blob/main/.github/workflows/publish.yml) runs on new stable tags such as `v1.2.3`. Prerelease tags and updates to existing tags do not publish.
-
-1. `build` checks that the commit is on `main` and the tag matches the package version. It runs lint, type checks, tests and a production build, then packs the library.
-2. `publish` publishes that tarball with [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and provenance.
-3. After npm accepts the package, `release` creates a [GitHub Release](https://github.com/ndom91/svelte-infinite/releases) for the existing tag with generated release notes and a link to the exact npm version.
-
-If only `release` fails, use **Re-run failed jobs** in GitHub Actions to retry without publishing to npm again. The job skips existing stable releases and leaves drafts and prereleases for manual review.
-
-**One-time setup** — restrict the GitHub `npm` environment to deployment tags matching `v*.*.*`. Limit who can create release tags with a repository ruleset. As an authenticated npm maintainer, authorize the workflow using a recent npm CLI with `npm trust` support.
-
-```bash
-npm trust github svelte-infinite --repo ndom91/svelte-infinite --file publish.yml --env npm --allow-publish
-```
-
-No npm token is needed in GitHub. To release from a clean, up-to-date `main`, choose an unused version and push the version commit before the tag.
-
-```bash
-npm version minor # Use patch for a bug-fix release.
-version=$(node -p "require('./package.json').version")
-git push origin main
-git push origin "refs/tags/v$version"
-```
-
-If a tag already exists, choose a new unused version. Never move a published tag.
-
-</details>
-
 ## License
 
 [MIT](https://github.com/ndom91/svelte-infinite/blob/main/LICENSE) © Nico Domino
-
-Inspired by [Jonas Geiler’s svelte-infinite-loading](https://github.com/jonasgeiler/svelte-infinite-loading).
