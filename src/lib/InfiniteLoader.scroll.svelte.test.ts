@@ -39,7 +39,7 @@ it("preserves a visible card on left loads with concurrent appends", async () =>
   const root = document.createElement("div")
   vi.spyOn(root, "clientWidth", "get").mockReturnValue(300)
   const width = vi.spyOn(root, "scrollWidth", "get").mockReturnValue(600)
-  const { triggerLoad } = renderLoader({
+  const { triggerLoad, loaderState } = renderLoader({
     direction: "left",
     intersectionOptions: { root, rootMargin: "50px" }
   })
@@ -50,8 +50,8 @@ it("preserves a visible card on left loads with concurrent appends", async () =>
     rect.mockReturnValue(new DOMRect(180, 0, 100, 50))
     width.mockReturnValue(950)
   })
-  Observer.current.intersect()
-  await vi.waitFor(() => expect(root.scrollLeft).toBe(150))
+  await loaderState.load()
+  expect(root.scrollLeft).toBe(150)
 })
 
 it("uses the nearest scroll container to observe and preserve top position", async () => {
@@ -62,14 +62,14 @@ it("uses the nearest scroll container to observe and preserve top position", asy
   outer.append(inner)
   document.body.append(outer)
   const height = vi.spyOn(inner, "scrollHeight", "get").mockReturnValue(800)
-  const { triggerLoad } = renderLoader({ direction: "top" }, inner)
+  const { triggerLoad, loaderState } = renderLoader({ direction: "top" }, inner)
   try {
     expect(Observer.current.options.root).toBe(inner)
     triggerLoad.mockImplementationOnce(async () => {
       height.mockReturnValue(1000)
     })
-    Observer.current.intersect()
-    await vi.waitFor(() => expect(inner.scrollTop).toBe(200))
+    await loaderState.load()
+    expect(inner.scrollTop).toBe(200)
     expect(outer.scrollTop).toBe(0)
   } finally {
     outer.remove()
@@ -123,7 +123,7 @@ it.each([false, true])(
     const height = vi.spyOn(root, "scrollHeight", "get").mockReturnValue(800)
     vi.spyOn(root, "clientHeight", "get").mockReturnValue(400)
     root.scrollTop = 100
-    const { triggerLoad } = renderLoader({
+    const { triggerLoad, loaderState } = renderLoader({
       direction: "top",
       intersectionOptions: { root },
       ...(standalone && { children: undefined })
@@ -143,8 +143,8 @@ it.each([false, true])(
       height.mockReturnValue(1300) // 300 above the row, 200 below it
     })
     const observer = Observer.current
-    observer.intersect()
-    await vi.waitFor(() => expect(Observer.current).not.toBe(observer))
+    await loaderState.load()
+    expect(Observer.current).not.toBe(observer)
     list.remove()
 
     expect(root.scrollTop).toBe(400)
@@ -155,7 +155,7 @@ it("accounts for scrolling during a top load and stops tracking after it settles
   const root = document.createElement("div")
   const height = vi.spyOn(root, "scrollHeight", "get").mockReturnValue(800)
   const remove = vi.spyOn(root, "removeEventListener")
-  const { triggerLoad } = renderLoader({
+  const { triggerLoad, loaderState } = renderLoader({
     direction: "top",
     intersectionOptions: { root }
   })
@@ -164,8 +164,8 @@ it("accounts for scrolling during a top load and stops tracking after it settles
     root.dispatchEvent(new Event("scroll"))
     height.mockReturnValue(1000)
   })
-  Observer.current.intersect()
-  await vi.waitFor(() => expect(root.scrollTop).toBe(290))
+  await loaderState.load()
+  expect(root.scrollTop).toBe(290)
   expect(remove).toHaveBeenCalledWith("scroll", expect.any(Function))
 })
 
@@ -181,8 +181,8 @@ it("preserves the document position on a final prepend and respects custom margi
     height.mockReturnValue(1000)
     loaderState.loaded({ complete: true })
   })
-  Observer.current.intersect()
-  await vi.waitFor(() => expect(root.scrollTop).toBe(200))
+  await loaderState.load()
+  expect(root.scrollTop).toBe(200)
   root.scrollTop = 0
 })
 

@@ -71,14 +71,18 @@ it("clears automatic cooldown when entering manual mode and keeps retries availa
 
 it("does not count a manual request that finishes in automatic mode", async () => {
   const page = Promise.withResolvers<void>()
-  const { props, triggerLoad } = renderLoader({ manual: true, loopProtection: { maxCalls: 1 } })
+  const { props, triggerLoad, loaderState } = renderLoader({
+    manual: true,
+    loopProtection: { maxCalls: 1 }
+  })
   triggerLoad.mockReturnValue(page.promise)
 
-  document.querySelector("button")!.click()
+  const pending = loaderState.load()
   props.manual = false
   flushSync()
   page.resolve()
-  await vi.waitFor(() => expect(document.querySelector('[aria-busy="false"]')).toBeTruthy())
+  await pending
+  expect(loaderState.isPending).toBe(false)
   expect(document.body.textContent).not.toContain("Potential loop")
 })
 

@@ -86,9 +86,8 @@ it("reports pending and disabled retries to custom error controls", async () => 
 
   let retry!: () => Promise<void>
   let unavailable!: () => boolean
-  const { props, triggerLoad } = renderLoader({
+  const { props, triggerLoad, loaderState } = renderLoader({
     disabled: false,
-
     error: createRawSnippet<[() => Promise<void>, boolean]>((getRetry, getDisabled) => {
       retry = getRetry()
       unavailable = getDisabled
@@ -100,12 +99,13 @@ it("reports pending and disabled retries to custom error controls", async () => 
     await page.promise
   })
 
-  Observer.current.intersect()
+  const pending = loaderState.load()
   flushSync()
   expect(unavailable()).toBe(true)
   await retry()
   page.resolve()
-  await vi.waitFor(() => expect(unavailable()).toBe(false))
+  await pending
+  expect(unavailable()).toBe(false)
   props.disabled = true
   flushSync()
   expect(unavailable()).toBe(true)
