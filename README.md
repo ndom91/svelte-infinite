@@ -251,7 +251,7 @@ Return a `LoadResult` from `triggerLoad` or call a method on the controller. A c
 | -------------------------------- | ------------------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | More items may be available      | `LoadResult.loaded` or nothing | `state.loaded()`                   | The loader is ready for another page.                                                                                        |
 | No new items                     | `LoadResult.empty`             | `state.complete()`                 | Loading stops. The loader shows “No results” for an empty list or “No more data” if a previous page was loaded or preloaded. |
-| The page contains the last items | `LoadResult.complete`          | `state.loaded({ complete: true })` | Loading stops and shows “No more data”, even on the first page.                                                              |
+| The page contains the last items | `LoadResult.lastPage`          | `state.loaded({ complete: true })` | Loading stops and shows “No more data”, even on the first page.                                                              |
 
 For example, a synchronous handler can reveal cached items in batches without an extra request at the end.
 
@@ -262,7 +262,7 @@ function loadMore() {
   const page = cachedUsers.slice(users.length, users.length + 20)
   if (!page.length) return LoadResult.empty
   users.push(...page)
-  return users.length === cachedUsers.length ? LoadResult.complete : LoadResult.loaded
+  return users.length === cachedUsers.length ? LoadResult.lastPage : LoadResult.loaded
 }
 ```
 

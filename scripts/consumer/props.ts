@@ -10,7 +10,7 @@ export const props: InfiniteLoaderProps = {
   triggerLoad(state, signal) {
     if (signal.aborted) return
     if (++attempts === 1) return state.error()
-    return LoadResult.complete
+    return LoadResult.lastPage
   }
 }
 

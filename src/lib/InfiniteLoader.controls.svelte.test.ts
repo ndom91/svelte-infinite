@@ -302,7 +302,7 @@ it.each([true, false])(
     expect(triggerLoad).toHaveBeenCalledTimes(2)
     props.disabled = false
     flushSync()
-    triggerLoad.mockReturnValueOnce(LoadResult.complete)
+    triggerLoad.mockReturnValueOnce(LoadResult.lastPage)
     await retry()
     expect(state.isComplete).toBe(true)
     expect(state.canLoad).toBe(false)
@@ -348,7 +348,7 @@ it("keeps a new programmatic load pending when the old request settles after res
   state.reset()
   expect(state.isPending).toBe(false)
   const second = state.load()
-  stale.resolve(LoadResult.complete)
+  stale.resolve(LoadResult.lastPage)
   await first
   expect(state.isPending).toBe(true)
   expect(state.isLoading).toBe(true)

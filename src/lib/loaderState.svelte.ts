@@ -43,7 +43,7 @@ export const LoadResult = Object.freeze({
   /** No new items. Stop loading and preserve any previous results. */
   empty: Symbol.for("svelte-infinite.empty") as LoadResult,
   /** A nonempty final page. Stop loading and count the new items as results. */
-  complete: Symbol.for("svelte-infinite.complete") as LoadResult
+  lastPage: Symbol.for("svelte-infinite.complete") as LoadResult
 })
 
 /**
@@ -253,7 +253,7 @@ export function createRequests(getState: () => LoaderState) {
       if (!isCurrent()) return
       if (state.isLoading) {
         if (result === LoadResult.empty) state.complete()
-        else if (result === LoadResult.complete) state.loaded({ complete: true })
+        else if (result === LoadResult.lastPage) state.loaded({ complete: true })
         else state.loaded()
       }
       const restoration = afterLoad(isCurrent)

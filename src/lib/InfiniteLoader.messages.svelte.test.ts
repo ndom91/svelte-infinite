@@ -29,7 +29,7 @@ it("uses reactive labels for loading, retrying and completing a manual list", as
   props.messages = { ...messages, retry: "Again" }
   flushSync()
   expect(button().textContent).toContain("Again")
-  triggerLoad.mockReturnValueOnce(LoadResult.complete)
+  triggerLoad.mockReturnValueOnce(LoadResult.lastPage)
   await loaderState.retry()
   expect(document.body.textContent).toContain("That's all")
 })
