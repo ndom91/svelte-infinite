@@ -913,3 +913,44 @@ it("reports pending and disabled retries to custom error controls", async () => 
   expect(triggerLoad).toHaveBeenCalledTimes(2)
   await unmount(component)
 })
+
+it("keeps keyboard focus through manual loads, retries and completion", async () => {
+  const { component, triggerLoad } = renderLoader({ manual: true })
+  const target = document.querySelector(".infinite-intersection-target")!
+  const button = () => document.querySelector("button")!
+  button().focus()
+  for (const action of ["loaded", "error", "loaded", "complete"] as const) {
+    const page = Promise.withResolvers<void>()
+    triggerLoad.mockImplementationOnce(async (state) => {
+      await page.promise
+      state[action]()
+    })
+    button().click()
+    flushSync()
+    expect(document.activeElement).toBe(target)
+    page.resolve()
+    await vi.waitFor(() => {
+      expect(target.getAttribute("aria-busy")).toBe("false")
+      expect(document.activeElement).toBe(action === "complete" ? target : button())
+    })
+  }
+  await unmount(component)
+})
+
+it("does not steal focus when the reader moves on during a manual load", async () => {
+  const { component, triggerLoad } = renderLoader({ manual: true })
+  const page = Promise.withResolvers<void>()
+  triggerLoad.mockReturnValueOnce(page.promise)
+  const button = document.querySelector("button")!
+  const other = document.createElement("input")
+  document.body.append(other)
+  button.focus()
+  button.click()
+  flushSync()
+  other.focus()
+  page.resolve()
+  await vi.waitFor(() => expect(document.querySelector("button")).toBeTruthy())
+  expect(document.activeElement).toBe(other)
+  other.remove()
+  await unmount(component)
+})

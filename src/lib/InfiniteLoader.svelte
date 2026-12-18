@@ -61,6 +61,7 @@
   }: InfiniteLoaderProps = $props()
 
   let targetNode: HTMLDivElement
+  let defaultButton = $state<HTMLButtonElement>()
   let request = $state.raw<{
     state: LoaderState
     version: number
@@ -198,6 +199,18 @@
     }
   }
 
+  async function activateButton() {
+    // Keep focus at the loading edge while the button is replaced by status UI.
+    const target = targetNode
+    const focused = document.activeElement === defaultButton
+    if (focused) target.focus({ preventScroll: true })
+    await attemptLoad()
+    await tick()
+    if (focused && document.activeElement === target && target === targetNode) {
+      defaultButton?.focus({ preventScroll: true })
+    }
+  }
+
   onDestroy(() => {
     destroyed = true
     cancelRequest()
@@ -246,6 +259,7 @@
       !children && className,
       { "infinite-loader--unstyled": unstyled, "infinite-loader--horizontal": horizontal }
     ]}
+    tabindex="-1"
     aria-busy={showLoading}
     aria-live="polite"
     {@attach observeIntersection}
@@ -288,7 +302,8 @@
           <button
             class="infinite-error__btn"
             disabled={disabled || pending}
-            onclick={attemptLoad}
+            bind:this={defaultButton}
+            onclick={activateButton}
             type="button"
           >
             Retry
@@ -303,7 +318,8 @@
           class="infinite-load-more"
           type="button"
           disabled={disabled || pending}
-          onclick={attemptLoad}
+          bind:this={defaultButton}
+          onclick={activateButton}
         >
           Load more
         </button>
