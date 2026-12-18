@@ -42,9 +42,19 @@ export function trackPosition(target: Element, scroller: Element | Document, hor
   function visibleAnchor(first: Element | null): Element | null {
     for (let node = first; node; node = node.nextElementSibling) {
       const rect = node.getBoundingClientRect()
-      if (rect[size] && rect[edge] + rect[size] > start && rect[edge] < end) {
-        return visibleAnchor(node.firstElementChild) ?? node
+      if (!rect[size]) {
+        // A display: contents wrapper has no box, but its rows can be visible.
+        if (node.firstElementChild && getComputedStyle(node).display === "contents") {
+          const child = visibleAnchor(node.firstElementChild)
+          if (child) return child
+        }
+        continue
       }
+      if (rect[edge] + rect[size] <= start || rect[edge] >= end) continue
+      // Pinned elements and their descendants don't move with the rows.
+      const { position } = getComputedStyle(node)
+      if (position === "sticky" || position === "fixed") continue
+      return visibleAnchor(node.firstElementChild) ?? node
     }
     return null
   }
