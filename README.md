@@ -268,7 +268,7 @@ try {
 | `direction`           | `"bottom"`                 | Append at `"bottom"` or `"right"`. Prepend at `"top"` or `"left"`.                                                                              |
 | `loaderState`         | Private instance           | Pass a [LoaderState](#loaderstate) to control the list from outside the callback.                                                               |
 | `initiallyLoaded`     | `false`                    | Mark the private controller as having existing results on mount.                                                                                |
-| `resetKey`            | `undefined`                | Reset when the value changes according to `Object.is`. The initial value preserves server data.                                                 |
+| `resetKey`            | `undefined`                | Reset a reused controller when the key changes (`Object.is`). A replacement controller keeps its own state.                                     |
 | `disabled`            | `false`                    | Pause observation and block clicks and retries. A pending request can finish.                                                                   |
 | `manual`              | `false`                    | Show a button, clear any cooldown and skip observation and automatic loop detection.                                                            |
 | `intersectionOptions` | [Auto](#scroll-containers) | Override any [IntersectionObserver option](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options). |

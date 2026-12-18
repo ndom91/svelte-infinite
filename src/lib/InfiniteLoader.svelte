@@ -13,7 +13,7 @@
     /** Render a load button instead of observing the scroll position. */
     manual?: boolean
     loadButton?: Snippet<[load: () => Promise<void>, disabled: boolean]>
-    /** Changing this value resets the controller and rechecks the target. */
+    /** Changing this value resets a reused controller. A new controller keeps its own state. */
     resetKey?: unknown
     /** Receives the controller and a signal aborted on reset, replacement or unmount. */
     triggerLoad: (state: LoaderState, signal: AbortSignal) => Promise<void>
@@ -81,11 +81,12 @@
   const prepend = $derived(direction === "top" || direction === "left")
 
   let previousKey = untrack(() => resetKey)
+  let previousState = untrack(() => loaderState)
   $effect.pre(() => {
-    if (!Object.is(previousKey, resetKey)) {
-      previousKey = resetKey
-      loaderState.reset()
-    }
+    // Navigation can supply a preloaded controller and a new key in the same update.
+    if (previousState === loaderState && !Object.is(previousKey, resetKey)) loaderState.reset()
+    previousState = loaderState
+    previousKey = resetKey
   })
 
   $effect.pre(() => {

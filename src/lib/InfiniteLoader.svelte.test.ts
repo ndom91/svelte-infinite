@@ -835,3 +835,37 @@ it("lets callbacks guard late error writes while keeping the same controller", a
   expect(loaderState.isFirstLoad).toBe(false)
   await unmount(component)
 })
+
+it("keeps a replacement controller's server data when its key changes too", async () => {
+  const page = writable({ state: new LoaderState(), key: 1 })
+  const current = fromStore(page)
+  const triggerLoad = vi.fn<ComponentProps<typeof InfiniteLoader>["triggerLoad"]>(
+    () => new Promise<void>(() => {})
+  )
+  const component = mount(InfiniteLoader, {
+    target: document.body,
+    props: {
+      get loaderState() {
+        return current.current.state
+      },
+      get resetKey() {
+        return current.current.key
+      },
+      triggerLoad
+    }
+  })
+  flushSync()
+  Observer.current.intersect()
+  const next = new LoaderState({ initiallyLoaded: true })
+  next.complete()
+  page.set({ state: next, key: 2 })
+  await tick()
+  expect(triggerLoad.mock.calls[0][1].aborted).toBe(true)
+  expect(next.resetVersion).toBe(0)
+  expect(document.body.textContent).toContain("No more data")
+  page.set({ state: next, key: 3 })
+  await tick()
+  expect(next.resetVersion).toBe(1)
+  expect(next.status).toBe("READY")
+  await unmount(component)
+})
