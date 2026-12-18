@@ -17,6 +17,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test("loads at the bottom of the nested feed and retries the same offset", async ({ page }) => {
+  await expect(page.getByText("Each request has a 5% chance of a simulated error.")).toBeVisible()
   const offsets: string[] = []
   await page.route(api, (route) => {
     offsets.push(new URL(route.request().url()).search)

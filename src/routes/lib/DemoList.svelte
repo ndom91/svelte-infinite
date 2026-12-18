@@ -62,7 +62,7 @@
       {/each}
     </div>
   {/if}
-  <p>Each request has a {FAILURE_PERCENT}% chance of failure.</p>
+  <p>Each request has a {FAILURE_PERCENT}% chance of a simulated error.</p>
   <span>{allItems.length} / {data.totalCount} loaded</span>
 </div>
 
