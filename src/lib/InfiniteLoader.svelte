@@ -244,7 +244,12 @@
       {#if loadingSnippet}
         {@render loadingSnippet()}
       {:else}
-        <div class="infinite-loading">Loading...</div>
+        <div class="infinite-loading">
+          {#if !unstyled}
+            <span class="infinite-spinner" aria-hidden="true"></span>
+          {/if}
+          Loading...
+        </div>
       {/if}
     {:else if complete && loaderState.isFirstLoad}
       {#if noResultsSnippet}
@@ -316,6 +321,24 @@
       font-size: 1.5rem;
     }
 
+    > .infinite-loading {
+      display: flex;
+      align-items: center;
+      gap: 0.5em;
+    }
+
+    .infinite-spinner {
+      width: 0.85em;
+      aspect-ratio: 1;
+      border: 0.12em solid currentColor;
+      border-inline-end-color: transparent;
+      border-radius: 50%;
+
+      @media (prefers-reduced-motion: no-preference) {
+        animation: spin 0.8s linear infinite;
+      }
+    }
+
     > :where(.infinite-cooling-off) {
       font-size: 1.25rem;
     }
@@ -345,6 +368,12 @@
         cursor: pointer;
         background-color: #222;
       }
+    }
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(1turn);
     }
   }
 </style>

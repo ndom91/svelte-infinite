@@ -49,9 +49,6 @@
       {#each allItems as user (user.id)}
         <UserCard {user} />
       {/each}
-      {#snippet loading()}
-        <span style="font-size: 1.25rem">Artificially waiting...</span>
-      {/snippet}
     </InfiniteLoader>
   </div>
 </main>

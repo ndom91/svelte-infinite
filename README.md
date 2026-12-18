@@ -117,6 +117,26 @@ A rejected promise or a call to `error()` pauses automatic loading until the use
 
 The loader finds the closest ancestor with `overflow-y: auto` or `scroll`, even before the list is long enough to scroll. Otherwise it uses the viewport. It checks again whenever it starts observing. Set `intersectionOptions={{ root: container }}` to choose a specific ancestor or `intersectionOptions={{ root: null }}` to force the viewport.
 
+### Loading indicator
+
+The default indicator pairs the text “Loading...” with a CSS spinner that inherits the text color. It stays still when the user requests reduced motion. Pass `unstyled` for plain text or replace the entire indicator with a `loading` snippet. For example, use the browser’s native progress indicator or a custom label.
+
+```svelte
+<InfiniteLoader {loaderState} triggerLoad={loadMore}>
+  {#snippet loading()}
+    <progress aria-label="Loading users"></progress>
+  {/snippet}
+</InfiniteLoader>
+```
+
+For a text-only indicator that distinguishes the first request from later pages, use this snippet inside the loader.
+
+```svelte
+{#snippet loading()}
+  {loaderState.isFirstLoad ? "Finding users…" : "Loading more users…"}
+{/snippet}
+```
+
 ### Loading older items at the top
 
 Use `direction="top"` for a message history. Prepend the older messages before the promise resolves. The loader adjusts the same scroll container it observes.
@@ -254,7 +274,7 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
 Snippets [replace slots](https://svelte.dev/docs/svelte/snippet#Snippets-and-slots) in Svelte 5. The following snippets customize the content shown at the loading edge of the list.
 
 - `loading`
-  - Shown while calling `triggerLoad` and waiting on a response.
+  - Replaces the built-in spinner and text while waiting for `triggerLoad`.
 - `noResults`
   - Shown when you call `complete()` before the first successful load.
 - `noData`
