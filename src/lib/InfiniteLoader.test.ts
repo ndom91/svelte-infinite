@@ -31,3 +31,12 @@ it("exports the component and controller types from the package entry point", ()
   expectTypeOf<LoadDirection>().toEqualTypeOf<"top" | "right" | "bottom" | "left">()
   expectTypeOf<LoadStatus>().toEqualTypeOf<"READY" | "LOADING" | "COMPLETE" | "ERROR">()
 })
+
+it("renders a nonempty final page without another request", () => {
+  const loaderState = new LoaderState()
+  loaderState.loaded({ complete: true })
+  const triggerLoad = vi.fn(() => {})
+  const { body } = render(InfiniteLoader, { props: { loaderState, triggerLoad } })
+  expect(body).toContain("No more data")
+  expect(triggerLoad).not.toHaveBeenCalled()
+})

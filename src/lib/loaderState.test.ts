@@ -39,6 +39,23 @@ describe("LoaderState", () => {
   })
 
   describe("loaded()", () => {
+    it("marks the first page as nonempty and complete in a single call", () => {
+      state.loaded({ complete: true })
+      expect(state.hasResults).toBe(true)
+      expect(state.isComplete).toBe(true)
+      state.reset()
+      expect(state.hasResults).toBe(false)
+      state.loaded({ complete: false })
+      expect(state.hasResults).toBe(true)
+      expect(state.isReady).toBe(true)
+    })
+
+    it("remains usable as a detached success callback", async () => {
+      await Promise.resolve(42).then(state.loaded)
+      expect(state.isReady).toBe(true)
+      expect(state.hasResults).toBe(true)
+    })
+
     it("sets isFirstLoad to false on first call", () => {
       state.loaded()
 

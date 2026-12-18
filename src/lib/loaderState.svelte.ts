@@ -74,13 +74,16 @@ export class LoaderState {
     return this.#resetVersion
   }
 
-  /** Mark a page as successful. Normally called automatically when triggerLoad succeeds. */
-  loaded = () => {
-    if (this.isFirstLoad) this.isFirstLoad = false
-    this.status = STATUS.READY
+  /** Mark a successful page. Pass { complete: true } when it contains the final items. */
+  loaded: {
+    (): void
+    (options: { complete: boolean }): void
+  } = (options?: { complete: boolean }) => {
+    this.isFirstLoad = false
+    this.status = options?.complete === true ? STATUS.COMPLETE : STATUS.READY
   }
 
-  /** Stop loading. For a nonempty first and final page, call loaded() before complete(). */
+  /** Stop loading without marking a new page successful. Preserves earlier results. */
   complete = () => {
     this.status = STATUS.COMPLETE
   }

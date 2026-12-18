@@ -63,7 +63,7 @@ Each loader creates its own controller and passes it to `loadMore` with a fresh 
 
 The loader starts fetching **200px before the end** of the list. After each successful request, it checks again so short pages can fill the viewport. If a request fails, the built-in **Retry** button tries the same offset because `users.length` hasn't changed.
 
-> These examples use types introduced in v0.11.0. For older versions, see the [v0.10.0 documentation](https://github.com/ndom91/svelte-infinite/tree/v0.10.0#readme).
+> These examples use v0.12.0. See the [v0.11.0 documentation](https://github.com/ndom91/svelte-infinite/tree/v0.11.0#readme) for the previous release.
 
 ## Examples
 
@@ -223,8 +223,8 @@ The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes
     const page: PageData = await response.json()
     if (signal.aborted) return
     items = [...items, ...page.items]
-    if (page.items.length) state.loaded()
-    if (!page.items.length || items.length >= page.totalCount) state.complete()
+    if (!page.items.length) return state.complete()
+    state.loaded({ complete: items.length >= page.totalCount })
   }
 </script>
 
@@ -244,7 +244,7 @@ The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes
 `triggerLoad` is the only required prop. Load from an array or cache synchronously, or return a promise for an asynchronous request. Your callback can take both arguments, just the controller, or no arguments.
 
 - **Success** — append or prepend the new items and return normally. The loader marks the page loaded automatically.
-- **End of list** — call `state.complete()`. If the first response contains the entire list, call `state.loaded()` before `state.complete()` to distinguish it from an empty result.
+- **End of list** — call `state.complete()` for an empty response. If the page contains the last items, call `state.loaded({ complete: true })` so even a single page shows “No more data”.
 - **Failure** — throw or call `state.error(cause)` to pause loading until retry or reset. `state.cause` holds the original value until retry, reset or another status change. The default UI keeps the details private.
 - **Cancellation** — pass `signal` to `fetch`. Resetting, replacing the controller or unmounting aborts the signal. The loader ignores rejections from canceled requests. Check `signal.aborted` before updating items or calling controller methods after an `await`, including in a `catch` block. Requests share the same controller, so a late `state.error()` can affect a newer load.
 
@@ -318,12 +318,12 @@ By default, five successful automatic loads within two seconds trigger a three-s
 
 For external control, import `LoaderState` from `svelte-infinite`, create one `const loaderState = new LoaderState()` per list and pass it to `<InfiniteLoader {loaderState} triggerLoad={loadMore}>`. For preloaded rows, use `new LoaderState({ initiallyLoaded: true })`. An explicit controller supplies its own initial state.
 
-| Method          | Effect                                                                                                           |
-| --------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `loaded()`      | Mark a page as successful and return to `READY`. The pending callback must still settle before the next request. |
-| `complete()`    | Stop fetching. Show `noResults` before the first successful page or `noData` after it.                           |
-| `error(cause?)` | Enter `ERROR` and offer a retry. The optional cause can be any value.                                            |
-| `reset()`       | Cancel pending work, clear the cooldown and load history, and start a fresh list.                                |
+| Method          | Effect                                                                                                            |
+| --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `loaded()`      | Mark a page as successful and return to `READY`. Pass `loaded({ complete: true })` to mark a nonempty final page. |
+| `complete()`    | Stop fetching. Show `noResults` before the first successful page or `noData` after it.                            |
+| `error(cause?)` | Enter `ERROR` and offer a retry. The optional cause can be any value.                                             |
+| `reset()`       | Cancel pending work, clear the cooldown and load history, and start a fresh list.                                 |
 
 Read `status` directly or use the reactive getters `isReady`, `isLoading`, `isComplete` and `isError`. They reflect the matching status. A callback can call `loaded()` before it settles, so use the snippet’s `disabled` argument to decide whether a button is available.
 

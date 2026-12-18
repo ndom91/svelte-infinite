@@ -179,8 +179,7 @@ it("preserves the document position on a final prepend and respects custom margi
   expect(Observer.current.options.rootMargin).toBe("50px")
   triggerLoad.mockImplementationOnce(async () => {
     height.mockReturnValue(1000)
-    loaderState.loaded()
-    loaderState.complete()
+    loaderState.loaded({ complete: true })
   })
   Observer.current.intersect()
   await vi.waitFor(() => expect(root.scrollTop).toBe(200))
