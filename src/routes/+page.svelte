@@ -55,7 +55,13 @@
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to focus the scroll container.) -->
   <section aria-label="Infinite scrolling demo" tabindex="0">
-    <InfiniteLoader {loaderState} triggerLoad={loadMore} loopDetectionTimeout={7500} distance={500}>
+    <InfiniteLoader
+      {loaderState}
+      triggerLoad={loadMore}
+      messages={{ error: "Could not load the next page.", retry: "Try again" }}
+      loopDetectionTimeout={7500}
+      distance={500}
+    >
       {#each allItems as user (user.id)}
         <UserCard {user} />
       {/each}

@@ -14,3 +14,6 @@ export type LoadDirection = NonNullable<InfiniteLoaderProps["direction"]>
 
 /** Possible values of LoaderState.status. */
 export type LoadStatus = LoaderState["status"]
+
+/** Optional text overrides for the built-in messages and buttons. */
+export type LoaderMessages = NonNullable<InfiniteLoaderProps["messages"]>

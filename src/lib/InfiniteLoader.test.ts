@@ -44,3 +44,15 @@ it("renders a nonempty final page without another request", () => {
   expect(body).toContain("No more data")
   expect(triggerLoad).not.toHaveBeenCalled()
 })
+
+it("renders a custom empty message on the server without enabling controller actions", () => {
+  const loaderState = new LoaderState()
+  const triggerLoad = vi.fn(() => {})
+  expect(loaderState.canLoad).toBe(false)
+  loaderState.complete()
+  const { body } = render(InfiniteLoader, {
+    props: { loaderState, triggerLoad, messages: { noResults: "Nothing to show" } }
+  })
+  expect(body).toContain("Nothing to show")
+  expect(triggerLoad).not.toHaveBeenCalled()
+})

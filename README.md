@@ -298,19 +298,20 @@ const labels: Partial<Record<LoadStatus, string>> = { LOADING: "Fetching message
 
 ### Props
 
-| Prop                  | Default                    | Behavior                                                                                                                                        |
-| --------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `triggerLoad`         | Required                   | Fetch one page. Only one request runs at a time for the current controller version.                                                             |
-| `direction`           | `"bottom"`                 | Append at `"bottom"` or `"right"`. Prepend at `"top"` or `"left"`.                                                                              |
-| `distance`            | `200`                      | Start loading this many pixels before the active edge. Use `0` to wait for intersection.                                                        |
-| `loaderState`         | Private instance           | Pass a [LoaderState](#loaderstate) to control the list from outside the callback.                                                               |
-| `initiallyLoaded`     | `false`                    | Mark the private controller as having existing results on mount.                                                                                |
-| `resetKey`            | `undefined`                | Reset a reused controller when the key changes (`Object.is`). A replacement controller keeps its own state.                                     |
-| `disabled`            | `false`                    | Pause observation and block clicks and retries. A pending request can finish.                                                                   |
-| `manual`              | `false`                    | Show a button, clear any cooldown and skip observation and automatic loop detection.                                                            |
-| `intersectionOptions` | [Auto](#scroll-containers) | Override any [IntersectionObserver option](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options). |
-| `class`               | None                       | Add classes to the wrapper, or to the target in standalone mode.                                                                                |
-| `unstyled`            | `false`                    | Disable built-in styles and the spinner. Retain class names, snippets and behavior.                                                             |
+| Prop                  | Default                       | Behavior                                                                                                                                        |
+| --------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `triggerLoad`         | Required                      | Fetch one page. Only one request runs at a time for the current controller version.                                                             |
+| `direction`           | `"bottom"`                    | Append at `"bottom"` or `"right"`. Prepend at `"top"` or `"left"`.                                                                              |
+| `distance`            | `200`                         | Start loading this many pixels before the active edge. Use `0` to wait for intersection.                                                        |
+| `loaderState`         | Private instance              | Pass a [LoaderState](#loaderstate) to control the list from outside the callback.                                                               |
+| `initiallyLoaded`     | `false`                       | Mark the private controller as having existing results on mount.                                                                                |
+| `resetKey`            | `undefined`                   | Reset a reused controller when the key changes (`Object.is`). A replacement controller keeps its own state.                                     |
+| `disabled`            | `false`                       | Pause observation and block clicks and retries. A pending request can finish.                                                                   |
+| `manual`              | `false`                       | Show a button, clear any cooldown and skip observation and automatic loop detection.                                                            |
+| `intersectionOptions` | [Auto](#scroll-containers)    | Override any [IntersectionObserver option](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options). |
+| `class`               | None                          | Add classes to the wrapper, or to the target in standalone mode.                                                                                |
+| `messages`            | [English defaults](#messages) | Override individual labels for the built-in UI.                                                                                                 |
+| `unstyled`            | `false`                       | Disable built-in styles and the spinner. Retain class names, snippets and behavior.                                                             |
 
 ### Scroll containers
 
@@ -369,6 +370,31 @@ For controls outside the loader, use `canLoad` and `canRetry`. Both are reactive
 ```
 
 `hasResults` is the inverse of `isFirstLoad`. It tracks successful or preloaded pages even after an error or completion. It does not inspect your array. Calling `reset()` immediately aborts the pending request’s signal and increments the read-only `resetVersion`.
+
+### Messages
+
+Pass a partial `LoaderMessages` object to translate or change the built-in text. The labels update when the prop changes. A custom snippet replaces its corresponding UI, including its labels. Missing or blank values keep the defaults.
+
+```svelte
+<InfiniteLoader
+  triggerLoad={loadMore}
+  messages={{ loading: "Fetching users…", noResults: "No users found", retry: "Try again" }}
+>
+  {#each users as user (user.id)}
+    <div>{user.name}</div>
+  {/each}
+</InfiniteLoader>
+```
+
+| Key          | Default text                          |
+| ------------ | ------------------------------------- |
+| `loading`    | Loading...                            |
+| `noResults`  | No results                            |
+| `noData`     | No more data                          |
+| `coolingOff` | Potential loop detected, please wait. |
+| `error`      | Oops, something went wrong            |
+| `retry`      | Retry                                 |
+| `loadMore`   | Load more                             |
 
 ### Snippets and styling
 

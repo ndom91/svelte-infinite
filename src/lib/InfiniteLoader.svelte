@@ -63,6 +63,23 @@
      * @default false
      */
     initiallyLoaded?: boolean
+    /** Plain text for built-in UI. Snippets take priority and blank labels use the defaults. */
+    messages?: {
+      /** @default "Loading..." */
+      loading?: string
+      /** @default "No results" */
+      noResults?: string
+      /** @default "No more data" */
+      noData?: string
+      /** @default "Potential loop detected, please wait." */
+      coolingOff?: string
+      /** @default "Oops, something went wrong" */
+      error?: string
+      /** @default "Retry" */
+      retry?: string
+      /** @default "Load more" */
+      loadMore?: string
+    }
     /** List content. Omit to render just the target and status UI next to your list. */
     children?: Snippet
     /** Replaces the default spinner and loading text while loading. */
@@ -97,6 +114,7 @@
     intersectionOptions = {},
     initiallyLoaded = false,
     loaderState = new LoaderState({ initiallyLoaded }),
+    messages = {},
     children,
     loading: loadingSnippet,
     noResults: noResultsSnippet,
@@ -245,33 +263,37 @@
           {#if !unstyled}
             <span class="infinite-spinner" aria-hidden="true"></span>
           {/if}
-          Loading...
+          {messages.loading?.trim() || "Loading..."}
         </div>
       {/if}
     {:else if loaderState.isComplete && !loaderState.hasResults}
       {#if noResultsSnippet}
         {@render noResultsSnippet()}
       {:else}
-        <div class="infinite-no-results">No results</div>
+        <div class="infinite-no-results">{messages.noResults?.trim() || "No results"}</div>
       {/if}
     {:else if loaderState.isComplete}
       {#if noDataSnippet}
         {@render noDataSnippet()}
       {:else}
-        <div class="infinite-no-data">No more data</div>
+        <div class="infinite-no-data">{messages.noData?.trim() || "No more data"}</div>
       {/if}
     {:else if loop?.coolingOff && !loaderState.isError}
       {#if coolingOffSnippet}
         {@render coolingOffSnippet()}
       {:else}
-        <div class="infinite-cooling-off">Potential loop detected, please wait.</div>
+        <div class="infinite-cooling-off">
+          {messages.coolingOff?.trim() || "Potential loop detected, please wait."}
+        </div>
       {/if}
     {:else if loaderState.isError}
       {#if errorSnippet}
         {@render errorSnippet(attemptLoad, !canLoad(), loaderState.cause)}
       {:else}
         <div class="infinite-error" role="alert">
-          <div class="infinite-error__label">Oops, something went wrong</div>
+          <div class="infinite-error__label">
+            {messages.error?.trim() || "Oops, something went wrong"}
+          </div>
           <button
             class="infinite-error__btn"
             disabled={!canLoad()}
@@ -279,7 +301,7 @@
             onclick={activateButton}
             type="button"
           >
-            Retry
+            {messages.retry?.trim() || "Retry"}
           </button>
         </div>
       {/if}
@@ -294,7 +316,7 @@
           bind:this={defaultButton}
           onclick={activateButton}
         >
-          Load more
+          {messages.loadMore?.trim() || "Load more"}
         </button>
       {/if}
     {/if}
