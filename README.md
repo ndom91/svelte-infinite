@@ -20,6 +20,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#examples">Examples</a> ·
   <a href="#api">API</a> ·
+  <a href="https://github.com/ndom91/svelte-infinite/blob/main/docs/migration_v1.0.0.md">Migrating to v1</a> ·
   <a href="#contributing">Contributing</a>
 </p>
 
@@ -288,7 +289,7 @@ try {
 
 ### TypeScript
 
-**Upgrading from v0.11.0** — Existing async callbacks still work. A `LoadHandler` can now return `void | LoadResult | Promise<void | LoadResult>`. If your wrapper calls a handler directly, use `return await handler(state, signal)` to forward the result and handle synchronous returns. Update wrappers that require `Promise<void>` or chain `.then()` directly. The snippet actions `load()` and `retry()` still return `Promise<void>`.
+A `LoadHandler` returns `void | LoadResult | Promise<void | LoadResult>`. The snippet actions `load()` and `retry()` return `Promise<void>`.
 
 Import `LoadHandler` to infer the controller and signal in a callback. For wrappers and shared settings, use `InfiniteLoaderProps`, `LoadDirection` and `LoadStatus` from the package root.
 
@@ -364,8 +365,6 @@ For external control, import `LoaderState` from `svelte-infinite`, create one `c
 | `reset()`       | Cancel pending work, clear the cooldown and load history, and start a fresh list.                                 |
 
 Both `load()` and `retry()` return `Promise<void>`. They share the built-in controls’ request checks and error handling. Calls are ignored before mount, after unmount, while disabled, while a request is pending or after completion. In automatic mode, `load()` also respects loop protection. When replacing a controller, wait for Svelte’s `tick()` before calling the new one.
-
-If a promise resolves to an object with `complete: true`, `.then(state.loaded)` now marks the page as final. Use `.then(() => state.loaded())` to ignore the resolved value.
 
 Read the current state from the read-only `status` property or use the reactive getters `isReady`, `isLoading`, `isComplete` and `isError`. They reflect the matching status. `isPending` stays true until the request finishes or is canceled, even if the handler calls `loaded()` or `error()` early. `isCoolingOff` tracks automatic loop protection pauses.
 
@@ -478,7 +477,7 @@ After building, `pnpm size` measures the minified client bundle with built-in CS
 
 The compatibility check installs the packed library in temporary npm projects with Svelte 5.29.0 and the latest Svelte 5 allowed by npm. It checks TypeScript declarations, server rendering, hydration and retries without SvelteKit. CI tests the exact tarball prepared for publication. Local npm release-age settings can select a slightly older version.
 
-[Report a bug](https://github.com/ndom91/svelte-infinite/issues/new) · [Browse issues](https://github.com/ndom91/svelte-infinite/issues) · [Migration guide for v0.5.0](https://github.com/ndom91/svelte-infinite/pull/12)
+[Report a bug](https://github.com/ndom91/svelte-infinite/issues/new) · [Browse issues](https://github.com/ndom91/svelte-infinite/issues)
 
 ## License
 
