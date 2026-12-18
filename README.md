@@ -333,7 +333,7 @@ The loader finds the nearest ancestor with `auto` or `scroll` overflow on the lo
 | Wait until the target is visible    | `distance={0}`                              |
 | Fetch 500px before the loading edge | `distance={500}`                            |
 
-For top and left loads, the loader tracks a visible keyed item and compensates for movement the browser hasn't already handled. If the item disappears, it falls back to the change in scroll height or width.
+For top and left loads, the loader tracks a visible keyed item and compensates for movement the browser hasn't already handled. If the item disappears, it preserves the distance from the bottom or right edge, including in right-to-left layouts.
 
 ### Loop protection
 

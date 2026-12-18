@@ -124,3 +124,35 @@ for (const edge of ["top", "left"] as const) {
     })
   }
 }
+
+for (const replace of [false, true]) {
+  test(`keeps RTL cards in place on left prepends (replace rows: ${replace})`, async ({ page }) => {
+    await page.setContent(`
+      <style>
+        main { width: 200px; overflow: auto; overflow-anchor: none }
+        section { display: flex; flex-direction: row-reverse; width: max-content }
+        article { width: 100px; height: 100px }
+      </style>
+      <main dir="rtl"><section><div></div>${"<article></article>".repeat(10)}</section></main>
+    `)
+    const drift = await page.evaluate(async (replace) => {
+      const { trackPosition }: typeof import("../src/lib/scroll") = await import(
+        new URL("/scroll.js", location.href).href
+      )
+      const root = document.querySelector("main")!
+      const list = document.querySelector("section")!
+      const row = list.querySelectorAll("article")[1]
+      root.scrollLeft = -750
+      const before = row.getBoundingClientRect().left
+      const position = trackPosition(list.firstElementChild!, root, true)
+      if (replace)
+        list.replaceChildren(...Array.from(list.children, (node) => node.cloneNode(true)))
+      list.firstElementChild!.after(document.createElement("article"))
+      if (!replace) list.append(document.createElement("article"))
+      position.stop()
+      position.restore()
+      return list.querySelectorAll("article")[2].getBoundingClientRect().left - before
+    }, replace)
+    expect(drift).toBe(0)
+  })
+}

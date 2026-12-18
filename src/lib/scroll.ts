@@ -46,6 +46,9 @@ export function trackPosition(target: Element, scroller: Element | Document, hor
   const size = horizontal ? "width" : "height"
   const scroll = horizontal ? "scrollLeft" : "scrollTop"
   const extent = horizontal ? "scrollWidth" : "scrollHeight"
+  // In RTL scrollLeft already measures from the right, with negative offsets.
+  const rtl = horizontal && getComputedStyle(root).direction === "rtl"
+  const endOffset = () => (rtl ? 0 : root[extent])
   const viewportStart = () =>
     scroller instanceof Document ? 0 : root.getBoundingClientRect()[edge]
   const start = viewportStart()
@@ -78,7 +81,7 @@ export function trackPosition(target: Element, scroller: Element | Document, hor
   // The reader can keep scrolling while the request is in flight.
   const savePosition = () => {
     if (anchor) offset = anchor.getBoundingClientRect()[edge] - viewportStart()
-    distanceFromEnd = root[extent] - root[scroll]
+    distanceFromEnd = endOffset() - root[scroll]
   }
   savePosition()
   scroller.addEventListener("scroll", savePosition)
@@ -90,7 +93,7 @@ export function trackPosition(target: Element, scroller: Element | Document, hor
       // Only compensate for movement the browser didn't already handle.
       const next = anchor?.isConnected
         ? root[scroll] + anchor.getBoundingClientRect()[edge] - viewportStart() - offset
-        : root[extent] - distanceFromEnd
+        : endOffset() - distanceFromEnd
       // CSS smooth scrolling would leave the target visible when observation resumes.
       if (root.scrollTo) root.scrollTo({ [edge]: next, behavior: "instant" })
       else root[scroll] = next
