@@ -29,16 +29,12 @@ export function renderLoader(
   target: HTMLElement = document.body
 ) {
   const triggerLoad = vi.fn<LoadHandler>(async () => {})
-  const props = $state<InfiniteLoaderProps>(
-    Object.defineProperties(
-      {
-        loaderState: new LoaderState(),
-        triggerLoad,
-        children: createRawSnippet(() => ({ render: () => "<span>List</span>" }))
-      },
-      Object.getOwnPropertyDescriptors(overrides)
-    )
-  )
+  const props = $state<InfiniteLoaderProps>({
+    loaderState: new LoaderState(),
+    triggerLoad,
+    children: createRawSnippet(() => ({ render: () => "<span>List</span>" })),
+    ...overrides
+  })
   const component = mount(InfiniteLoader, { target, props })
   mounted.add(component)
   flushSync()
