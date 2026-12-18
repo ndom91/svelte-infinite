@@ -44,11 +44,15 @@ it("retries at the SSR offset and completes after the final item", async () => {
   try {
     flushSync()
     expect(document.body.textContent).toContain("First")
+    expect(document.body.textContent).toContain("1 / 2 loaded")
     Observer.current.intersect()
     await vi.waitFor(() => expect(document.querySelector("button")).toBeTruthy())
+    expect(document.body.textContent).toContain("1 / 2 loaded")
     document.querySelector("button")!.click()
     await vi.waitFor(() => expect(document.body.textContent).toContain("No more data"))
     expect(document.body.textContent).toContain("Second")
+    expect(document.body.textContent).toContain("2 / 2 loaded")
+    expect(document.body.textContent).not.toContain("Scroll to load more")
     expect(fetchPage.mock.calls).toEqual([
       ["/api/data?skip=1", { signal: expect.any(AbortSignal) }],
       ["/api/data?skip=1", { signal: expect.any(AbortSignal) }]
