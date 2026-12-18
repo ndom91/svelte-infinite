@@ -53,6 +53,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium --only-shell
       - run: pnpm test:browser
       - run: npm pack --ignore-scripts
+      - run: pnpm test:compat ./svelte-infinite-*.tgz
 
       - id: upload
         if: github.ref_type == 'tag'

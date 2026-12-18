@@ -1,0 +1,15 @@
+import { LoaderState, LoadResult, type InfiniteLoaderProps } from "svelte-infinite"
+
+let attempts = 0
+
+export const props: InfiniteLoaderProps = {
+  manual: true,
+  loaderState: new LoaderState(),
+  messages: { retry: "Try again", noData: "Finished" },
+  loopProtection: { maxCalls: 2 },
+  triggerLoad(state, signal) {
+    if (signal.aborted) return
+    if (++attempts === 1) return state.error()
+    return LoadResult.complete
+  }
+}

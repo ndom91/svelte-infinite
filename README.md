@@ -464,9 +464,12 @@ pnpm test run
 pnpm build
 pnpm exec playwright install chromium --only-shell
 pnpm test:browser
+pnpm test:compat
 ```
 
 The browser tests start the built demo on port 4173 and use controlled responses for scrolling, anchoring, retries and cancellation. Install Chromium once, then rerun `pnpm build` and `pnpm test:browser` after edits. On Linux, add `--with-deps` to the browser install command if system dependencies are missing.
+
+The compatibility check installs the packed library in temporary npm projects with Svelte 5.29.0 and the latest Svelte 5 allowed by npm. It checks TypeScript declarations, server rendering, hydration and retries without SvelteKit. CI tests the exact tarball prepared for publication. Local npm release-age settings can select a slightly older version.
 
 [Report a bug](https://github.com/ndom91/svelte-infinite/issues/new) · [Browse issues](https://github.com/ndom91/svelte-infinite/issues) · [Migration guide for v0.5.0](https://github.com/ndom91/svelte-infinite/pull/12)
 

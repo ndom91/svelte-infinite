@@ -227,6 +227,9 @@ importers:
       publint:
         specifier: ^0.3.25
         version: 0.3.25
+      rolldown:
+        specifier: ~1.4.0
+        version: 1.4.0
       svelte:
         specifier: ^5.60.2
         version: 5.60.2(@typescript-eslint/types@8.75.0)

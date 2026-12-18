@@ -58,9 +58,12 @@ pnpm test run
 pnpm build
 pnpm exec playwright install chromium --only-shell
 pnpm test:browser
+pnpm test:compat
 ```
 
 [Browser tests](e2e/demo.spec.ts) run in Chromium against the built demo. Rebuild before running them after edits. Use controlled responses for the demo’s intentionally unreliable endpoint. CI also installs Chromium’s OS dependencies with `--with-deps`.
+
+The compatibility check installs the packed library in temporary npm projects with Svelte 5.29.0 and the latest Svelte 5 allowed by npm. It checks TypeScript declarations, server rendering, hydration and retries without SvelteKit. CI tests the exact tarball prepared for publication. Run it after building, or pass an existing tarball to `pnpm test:compat`.
 
 The build also packages the library and runs publint. For packaging changes,
 inspect `npm pack --dry-run --ignore-scripts` for missing exports or included tests.

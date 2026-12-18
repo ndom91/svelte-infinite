@@ -32,6 +32,7 @@
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "test": "vitest",
     "test:browser": "playwright test",
+    "test:compat": "node scripts/compat.mjs",
     "lint": "prettier --check . && eslint .",
     "format": "prettier --write .",
     "prepare": "svelte-kit sync"
@@ -68,6 +69,7 @@
     "prettier": "^3.10.2",
     "prettier-plugin-svelte": "^4.2.0",
     "publint": "^0.3.25",
+    "rolldown": "~1.4.0",
     "svelte": "^5.60.2",
     "svelte-boring-avatars": "^1.2.6",
     "svelte-check": "^4.7.9",
