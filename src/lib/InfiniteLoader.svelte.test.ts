@@ -407,6 +407,52 @@ it("resets on a changed key without disturbing initial or unchanged data", async
   await unmount(component)
 })
 
+it("pauses observation and retries without canceling the pending load", async () => {
+  const disabled = writable(false)
+  const paused = fromStore(disabled)
+  const request = Promise.withResolvers<void>()
+  const triggerLoad = vi.fn<ComponentProps<typeof InfiniteLoader>["triggerLoad"]>(
+    () => request.promise
+  )
+  const component = mount(InfiniteLoader, {
+    target: document.body,
+    props: {
+      triggerLoad,
+      get disabled() {
+        return paused.current
+      }
+    }
+  })
+  flushSync()
+  const observer = Observer.current
+  disabled.set(true)
+  flushSync()
+  expect(observer.disconnect).toHaveBeenCalledOnce()
+  observer.intersect()
+  expect(triggerLoad).not.toHaveBeenCalled()
+  disabled.set(false)
+  flushSync()
+  expect(Observer.current).not.toBe(observer)
+  Observer.current.intersect()
+  disabled.set(true)
+  flushSync()
+  const [state, signal] = triggerLoad.mock.calls[0]
+  expect(signal.aborted).toBe(false)
+  state.error()
+  request.resolve()
+  await tick()
+  const retry = document.querySelector("button")!
+  expect(retry.disabled).toBe(true)
+  retry.click()
+  expect(triggerLoad).toHaveBeenCalledOnce()
+  disabled.set(false)
+  flushSync()
+  retry.click()
+  await tick()
+  expect(triggerLoad).toHaveBeenCalledTimes(2)
+  await unmount(component)
+})
+
 it("keeps a top retry pending when reset and retry happen in the same event", async () => {
   const root = document.createElement("div")
   const height = vi.spyOn(root, "scrollHeight", "get").mockReturnValue(800)

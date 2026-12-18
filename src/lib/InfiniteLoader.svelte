@@ -7,6 +7,8 @@
     class?: string
     /** Load at the bottom by default. Use top when prepending older items. */
     direction?: "top" | "bottom"
+    /** Pause new requests and retries without canceling a pending load. */
+    disabled?: boolean
     /** Changing this value resets the controller and rechecks the target. */
     resetKey?: unknown
     /** Receives the controller and a signal aborted on reset, replacement or unmount. */
@@ -33,6 +35,7 @@
   const {
     class: className,
     direction = "bottom",
+    disabled = false,
     resetKey,
     triggerLoad,
     loopTimeout = 3000,
@@ -175,6 +178,7 @@
     const state = loaderState
     if (
       destroyed ||
+      disabled ||
       pending ||
       coolingOff ||
       (state.status !== STATUS.READY && state.status !== STATUS.ERROR)
@@ -218,7 +222,7 @@
 
   function observeIntersection(node: HTMLElement) {
     // Re-observe after each load so a short page can still fill the viewport.
-    if (pending || coolingOff || loaderState.status !== STATUS.READY) return
+    if (disabled || pending || coolingOff || loaderState.status !== STATUS.READY) return
 
     const version = loaderState.resetVersion
     let active = true
@@ -292,7 +296,7 @@
           <div class="infinite-error__label">Oops, something went wrong</div>
           <button
             class="infinite-error__btn"
-            disabled={pending}
+            disabled={disabled || pending}
             onclick={attemptLoad}
             type="button"
           >

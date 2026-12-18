@@ -255,6 +255,8 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
   - Receives the active controller and cancellation signal. Resolving the promise marks the page loaded unless you call `complete()` or `error()`. Existing callbacks that take no arguments still work.
 - `direction: "top" | "bottom" = "bottom"` - optional
   - Places the target before or after the items. Top loading defaults to a `rootMargin` of `"200px 0px 0px 0px"`. An explicit `rootMargin` takes precedence in either direction.
+- `disabled: boolean = false` - optional
+  - Pauses observation and blocks retries. A request already running can finish. Re-enabling rechecks the target if the controller is ready. Use `reset()` to cancel and start a fresh list.
 - `resetKey: unknown` - optional
   - Calls `loaderState.reset()` when the key changes according to `Object.is`. Use a stable value such as a search string or tab ID.
 - `intersectionOptions` ([`IntersectionObserverInit`](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options)) - optional
