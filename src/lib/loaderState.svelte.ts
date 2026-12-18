@@ -1,5 +1,8 @@
 import { untrack } from "svelte"
 
+// Reset must cancel work before an already queued response can run.
+export const cancelOnReset = new WeakMap<LoaderState, () => void>()
+
 export const STATUS = {
   READY: "READY",
   LOADING: "LOADING",
@@ -32,6 +35,8 @@ export class LoaderState {
     this.#resetVersion = untrack(() => this.#resetVersion) + 1
     this.isFirstLoad = true
     this.status = STATUS.READY
+    const cancel = cancelOnReset.get(this)
+    if (cancel) untrack(cancel)
   }
   error = () => {
     this.status = STATUS.ERROR

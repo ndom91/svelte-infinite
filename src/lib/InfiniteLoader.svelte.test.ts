@@ -402,6 +402,59 @@ it.each(["top", "bottom"] as const)(
   }
 )
 
+it("ignores an intersection queued before a controller error", async () => {
+  const { component, loaderState, triggerLoad } = renderLoader()
+  loaderState.error()
+  Observer.current.intersect()
+  await tick()
+  await unmount(component)
+  expect(triggerLoad).not.toHaveBeenCalled()
+  expect(loaderState.status).toBe("ERROR")
+})
+
+it("ignores an intersection queued for a previous controller", async () => {
+  const controllers = writable(new LoaderState())
+  const selected = fromStore(controllers)
+  const triggerLoad = vi.fn(async () => {})
+  const component = mount(InfiniteLoader, {
+    target: document.body,
+    props: {
+      get loaderState() {
+        return selected.current
+      },
+      triggerLoad
+    }
+  })
+  flushSync()
+  controllers.set(new LoaderState())
+  Observer.current.intersect()
+  await tick()
+  await unmount(component)
+  expect(triggerLoad).not.toHaveBeenCalled()
+})
+
+it("cancels a response already queued when the controller resets", async () => {
+  const { component, loaderState, triggerLoad } = renderLoader()
+  const page = Promise.withResolvers<void>()
+  const commitPage = vi.fn()
+  triggerLoad.mockImplementationOnce((state, signal) =>
+    page.promise.then(() => {
+      if (signal.aborted) return
+      commitPage()
+      state.complete()
+    })
+  )
+  Observer.current.intersect()
+  await tick()
+  page.resolve()
+  loaderState.reset()
+  expect(triggerLoad.mock.calls[0][1].aborted).toBe(true)
+  await tick()
+  await unmount(component)
+  expect(commitPage).not.toHaveBeenCalled()
+  expect(loaderState.status).toBe("READY")
+})
+
 it("offers a manual retry on rejection and stops observing on completion until reset", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {})
   const { triggerLoad, loaderState, component } = renderLoader()

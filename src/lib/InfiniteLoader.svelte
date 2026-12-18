@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, tick, untrack, type Snippet } from "svelte"
-  import { STATUS, LoaderState } from "./loaderState.svelte.js"
+  import { STATUS, LoaderState, cancelOnReset } from "./loaderState.svelte.js"
   import { findScrollContainer, margins, trackPosition } from "./scroll.js"
 
   type InfiniteLoaderProps = {
@@ -101,11 +101,17 @@
     return () => clearTimeout(coolingOffTimer)
   })
 
+  function clearRequest() {
+    if (!request) return
+    cancelOnReset.delete(request.state)
+    request.position?.stop()
+    request = undefined
+  }
+
   function cancelRequest() {
     if (!request) return
-    const { state, version, position, controller } = request
-    request = undefined
-    position?.stop()
+    const { state, version, controller } = request
+    clearRequest()
     if (state.resetVersion === version && state.status === STATUS.LOADING) {
       state.status = STATUS.READY
     }
@@ -154,6 +160,7 @@
     const controller = new AbortController()
     const current = { state, version, position, controller }
     request = current
+    cancelOnReset.set(state, cancelRequest)
     const isCurrent = () => !destroyed && request === current && pending
     state.status = STATUS.LOADING
     try {
@@ -176,10 +183,7 @@
       console.error(error)
       state.error()
     } finally {
-      if (request === current) {
-        position?.stop()
-        request = undefined
-      }
+      if (request === current) clearRequest()
     }
   }
 
@@ -192,14 +196,17 @@
     // Re-observe after each load so a short page can still fill the viewport.
     if (manual || disabled || pending || coolingOff || loaderState.status !== STATUS.READY) return
 
-    const version = loaderState.resetVersion
+    const state = loaderState
+    const version = state.resetVersion
     let active = true
     const observer = new IntersectionObserver(
       (entries) => {
         if (
           active &&
           !manual &&
-          version === loaderState.resetVersion &&
+          state === loaderState &&
+          version === state.resetVersion &&
+          state.status === STATUS.READY &&
           entries.at(-1)?.isIntersecting
         ) {
           void attemptLoad()
