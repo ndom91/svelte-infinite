@@ -59,7 +59,7 @@
       {loaderState}
       triggerLoad={loadMore}
       messages={{ error: "Could not load the next page.", retry: "Try again" }}
-      loopDetectionTimeout={7500}
+      loopProtection={{ windowMs: 7500 }}
       distance={500}
     >
       {#each allItems as user (user.id)}

@@ -92,3 +92,63 @@ it("disposes the cooldown timer on unmount", async () => {
   await destroy()
   expect(vi.getTimerCount()).toBe(0)
 })
+
+it("applies grouped loop limits before individual props", async () => {
+  vi.useFakeTimers()
+  const { loaderState } = renderLoader({
+    loopProtection: { maxCalls: 2, windowMs: 100, cooldownMs: 400 },
+    loopMaxCalls: 1,
+    loopDetectionTimeout: 500,
+    loopTimeout: 1000
+  })
+  await loaderState.load()
+  expect(loaderState.isCoolingOff).toBe(false)
+  vi.advanceTimersByTime(100)
+  await loaderState.load()
+  expect(loaderState.isCoolingOff).toBe(false)
+  await loaderState.load()
+  expect(loaderState.isCoolingOff).toBe(true)
+  vi.advanceTimersByTime(399)
+  expect(loaderState.isCoolingOff).toBe(true)
+  vi.advanceTimersByTime(1)
+  expect(loaderState.isCoolingOff).toBe(false)
+})
+
+it("keeps history on option updates and falls back to individual props per field", async () => {
+  vi.useFakeTimers()
+  const { loaderState, props } = renderLoader({
+    loopProtection: { maxCalls: 3 },
+    loopTimeout: 50
+  })
+  await loaderState.load()
+  props.loopProtection = { maxCalls: 2 }
+  flushSync()
+  await loaderState.load()
+  expect(loaderState.isCoolingOff).toBe(true)
+  props.loopProtection = { cooldownMs: 250 }
+  flushSync()
+  expect(loaderState.isCoolingOff).toBe(true)
+  vi.advanceTimersByTime(50)
+  expect(loaderState.isCoolingOff).toBe(false)
+})
+
+it("disables loop protection without disabling automatic loads and starts fresh on re-enable", async () => {
+  vi.useFakeTimers()
+  const { props, loaderState, triggerLoad } = renderLoader({ loopProtection: { maxCalls: 1 } })
+  await loaderState.load()
+  expect(loaderState.isCoolingOff).toBe(true)
+  props.loopProtection = false
+  flushSync()
+  expect(vi.getTimerCount()).toBe(0)
+  for (let i = 0; i < 6; i++) {
+    Observer.current.intersect()
+    await tick()
+  }
+  expect(triggerLoad).toHaveBeenCalledTimes(7)
+  props.loopProtection = { maxCalls: 2 }
+  flushSync()
+  await loaderState.load()
+  expect(loaderState.canLoad).toBe(true)
+  await loaderState.load()
+  expect(loaderState.isCoolingOff).toBe(true)
+})

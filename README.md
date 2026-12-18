@@ -292,7 +292,10 @@ Import `LoadHandler` to infer the controller and signal in a callback. For wrapp
 import type { InfiniteLoaderProps, LoadDirection, LoadStatus } from "svelte-infinite"
 
 const direction: LoadDirection = "top"
-const options = { direction, loopMaxCalls: 3 } satisfies Partial<InfiniteLoaderProps>
+const options = {
+  direction,
+  loopProtection: { maxCalls: 3 }
+} satisfies Partial<InfiniteLoaderProps>
 const labels: Partial<Record<LoadStatus, string>> = { LOADING: "Fetching messages" }
 ```
 
@@ -310,6 +313,7 @@ const labels: Partial<Record<LoadStatus, string>> = { LOADING: "Fetching message
 | `manual`              | `false`                       | Show a button, clear any cooldown and skip observation and automatic loop detection.                                                            |
 | `intersectionOptions` | [Auto](#scroll-containers)    | Override any [IntersectionObserver option](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options). |
 | `class`               | None                          | Add classes to the wrapper, or to the target in standalone mode.                                                                                |
+| `loopProtection`      | [Enabled](#loop-protection)   | Set the automatic load limit, time window and cooldown, or pass `false` to disable protection.                                                  |
 | `messages`            | [English defaults](#messages) | Override individual labels for the built-in UI.                                                                                                 |
 | `unstyled`            | `false`                       | Disable built-in styles and the spinner. Retain class names, snippets and behavior.                                                             |
 
@@ -330,11 +334,17 @@ For top and left loads, the loader tracks a visible keyed item and compensates f
 
 By default, five successful automatic loads within two seconds trigger a three-second pause. The loader then checks the target again. This protects against an endpoint that keeps returning empty pages without signaling the end of the list.
 
-| Prop                   | Default | Purpose                                    |
-| ---------------------- | ------: | ------------------------------------------ |
-| `loopMaxCalls`         |     `5` | Successful loads needed to trigger a pause |
-| `loopDetectionTimeout` |  `2000` | Rolling time window in milliseconds        |
-| `loopTimeout`          |  `3000` | Pause duration in milliseconds             |
+Set any subset of the following options with `loopProtection={{ maxCalls: 3, windowMs: 2000, cooldownMs: 5000 }}`. Use the exported `LoopProtectionOptions` type for shared settings.
+
+| Option       | Default | Purpose                                    | Previous prop          |
+| ------------ | ------: | ------------------------------------------ | ---------------------- |
+| `maxCalls`   |     `5` | Successful loads needed to trigger a pause | `loopMaxCalls`         |
+| `windowMs`   |  `2000` | Rolling time window in milliseconds        | `loopDetectionTimeout` |
+| `cooldownMs` |  `3000` | Pause duration in milliseconds             | `loopTimeout`          |
+
+The previous props are deprecated but still work. Each grouped option takes precedence over its corresponding prop. Changes apply to the next successful load and leave an active cooldown intact.
+
+`loopProtection={false}` clears the cooldown and history but keeps automatic loading active. Only disable protection if your handler reliably signals the end of the list. A visible target can otherwise trigger requests indefinitely. Manual mode always skips loop protection.
 
 ### LoaderState
 

@@ -17,3 +17,9 @@ export type LoadStatus = LoaderState["status"]
 
 /** Optional text overrides for the built-in messages and buttons. */
 export type LoaderMessages = NonNullable<InfiniteLoaderProps["messages"]>
+
+/** Settings for automatic loop detection and cooldowns. */
+export type LoopProtectionOptions = Exclude<
+  InfiniteLoaderProps["loopProtection"],
+  false | undefined
+>

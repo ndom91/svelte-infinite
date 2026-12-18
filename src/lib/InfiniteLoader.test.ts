@@ -5,6 +5,8 @@ import {
   LoaderState,
   LoadResult,
   type InfiniteLoaderProps,
+  type LoaderMessages,
+  type LoopProtectionOptions,
   type LoadDirection,
   type LoadStatus,
   type LoadHandler
@@ -32,6 +34,12 @@ it("exports the component and controller types from the package entry point", ()
   expectTypeOf(() => LoadResult.empty).toExtend<LoadHandler>()
   expectTypeOf(async () => LoadResult.complete).toExtend<LoadHandler>()
   expectTypeOf<() => symbol>().not.toExtend<LoadHandler>()
+  expectTypeOf<InfiniteLoaderProps["messages"]>().toEqualTypeOf<LoaderMessages | undefined>()
+  expectTypeOf<InfiniteLoaderProps["loopProtection"]>().toEqualTypeOf<
+    LoopProtectionOptions | false | undefined
+  >()
+  expectTypeOf<LoaderState["load"]>().toEqualTypeOf<() => Promise<void>>()
+  expectTypeOf<LoaderState["retry"]>().toEqualTypeOf<() => Promise<void>>()
   expectTypeOf<LoadDirection>().toEqualTypeOf<"top" | "right" | "bottom" | "left">()
   expectTypeOf<LoadStatus>().toEqualTypeOf<"READY" | "LOADING" | "COMPLETE" | "ERROR">()
 })

@@ -39,18 +39,32 @@
     resetKey?: unknown
     /** Load one page synchronously or asynchronously. Return a LoadResult or update the controller. Throw to offer a retry. */
     triggerLoad: LoadHandler
+    /** Configure automatic loop protection. Pass false to disable it. Supplied fields override the individual loop props. */
+    loopProtection?:
+      | false
+      | {
+          /** Successful loads that trigger a pause. Defaults to 5. */
+          maxCalls?: number
+          /** Rolling window in milliseconds. Defaults to 2000. */
+          windowMs?: number
+          /** Pause in milliseconds before rechecking the target. Defaults to 3000. */
+          cooldownMs?: number
+        }
     /**
      * Milliseconds to pause before checking the target again after a loop.
+     * @deprecated Use loopProtection.cooldownMs.
      * @default 3000
      */
     loopTimeout?: number
     /**
      * Rolling window in milliseconds for counting successful automatic loads.
+     * @deprecated Use loopProtection.windowMs.
      * @default 2000
      */
     loopDetectionTimeout?: number
     /**
      * Number of successful automatic loads in the window that triggers a pause.
+     * @deprecated Use loopProtection.maxCalls.
      * @default 5
      */
     loopMaxCalls?: number
@@ -88,7 +102,7 @@
     noResults?: Snippet
     /** Shown when loading completes after a successful or preloaded page. */
     noData?: Snippet
-    /** Shown while automatic loading pauses after reaching loopMaxCalls. */
+    /** Shown while automatic loading pauses after reaching the loop protection limit. */
     coolingOff?: Snippet
     /** Call retry to try again, forward disabled to your button and narrow the optional failure cause before displaying it. */
     error?: Snippet<[retry: () => Promise<void>, disabled: boolean, cause: unknown]>
@@ -108,6 +122,7 @@
     loadButton,
     resetKey,
     triggerLoad,
+    loopProtection,
     loopTimeout = 3000,
     loopDetectionTimeout = 2000,
     loopMaxCalls = 5,
@@ -127,9 +142,11 @@
   let targetNode: HTMLDivElement
   let defaultButton = $state<HTMLButtonElement>()
   const requests = createRequests(() => loaderState)
+  // Updating the limits must not erase the current window or restart a cooldown.
+  const protect = $derived(!manual && loopProtection !== false)
   const loop = $derived.by(() => {
     void loaderState.resetVersion
-    return manual ? undefined : createLoopGuard()
+    return protect ? createLoopGuard() : undefined
   })
   $effect.pre(() => loop?.dispose)
 
@@ -179,7 +196,12 @@
       triggerLoad,
       (isCurrent) => {
         if (guard && guard === loop && loaderState.isReady) {
-          guard.record(loopMaxCalls, loopDetectionTimeout, loopTimeout)
+          const limits = loopProtection || {}
+          guard.record(
+            limits.maxCalls ?? loopMaxCalls,
+            limits.windowMs ?? loopDetectionTimeout,
+            limits.cooldownMs ?? loopTimeout
+          )
         }
         if (!position || loaderState.isError) return
         return tick().then(() => {

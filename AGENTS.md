@@ -5,7 +5,7 @@ Keep the published library small, free of runtime dependencies and usable withou
 
 ## Project map
 
-- [src/lib/index.ts](src/lib/index.ts) exports `InfiniteLoader`, `LoaderState`, `LoadResult` and the public types `InfiniteLoaderProps`, `LoaderMessages`, `LoadHandler`, `LoadDirection` and `LoadStatus`.
+- [src/lib/index.ts](src/lib/index.ts) exports `InfiniteLoader`, `LoaderState`, `LoadResult` and the public types `InfiniteLoaderProps`, `LoaderMessages`, `LoopProtectionOptions`, `LoadHandler`, `LoadDirection` and `LoadStatus`.
 - [InfiniteLoader.svelte](src/lib/InfiniteLoader.svelte) owns observation, load eligibility and status snippets.
 - [loopGuard.svelte.ts](src/lib/loopGuard.svelte.ts) tracks automatic loads and owns the cooldown timer.
 - [loaderState.svelte.ts](src/lib/loaderState.svelte.ts) owns reactive status, first-load state, reset versions and request lifetime.
@@ -33,6 +33,7 @@ Keep SvelteKit imports and demo-specific data fetching out of `src/lib`.
 - A changed `resetKey` and a manual `reset()` clear load history and cooldowns. Preserve a retry started in the same event.
 - Preserve preloaded state on mount. Completion before any results shows `noResults`. After a successful or preloaded page it shows `noData`.
 - In automatic mode, recheck after successful loads and cooldowns so short pages can fill the viewport. Pause on errors until retry or reset.
+- Grouped `loopProtection` settings override the individual props per field. Disabling protection clears the cooldown and history without stopping observation.
 - `disabled` blocks new loads and retries while allowing pending work to finish. Manual mode skips observation and automatic loop detection.
 - Explicit observer options take precedence. An omitted `root` selects the nearest scroll container on the loading axis. Explicit `null` selects the viewport.
 - Top and left loads prepend items. Keep a visible keyed item in place, accounting for user scrolling, concurrent appends and native browser anchoring.
