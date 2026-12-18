@@ -50,6 +50,7 @@ jobs:
       - run: pnpm check
       - run: pnpm test run
       - run: pnpm build
+      - run: pnpm size
       - run: pnpm exec playwright install --with-deps chromium --only-shell
       - run: pnpm test:browser
       - run: npm pack --ignore-scripts

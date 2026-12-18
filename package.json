@@ -33,6 +33,7 @@
     "test": "vitest",
     "test:browser": "playwright test",
     "test:compat": "node scripts/compat.mjs",
+    "size": "node scripts/size.mjs",
     "lint": "prettier --check . && eslint .",
     "format": "prettier --write .",
     "prepare": "svelte-kit sync"
