@@ -9,10 +9,10 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/svelte-infinite"><img src="https://img.shields.io/npm/v/svelte-infinite?color=ff3e00&amp;label=npm" alt="npm version" /></a>
-  <a href="https://www.npmjs.com/package/svelte-infinite"><img src="https://img.shields.io/npm/dm/svelte-infinite?color=ff3e00" alt="Monthly npm downloads" /></a>
-  <a href="https://svelte.dev"><img src="https://img.shields.io/badge/Svelte-5.29%2B-ff3e00?logo=svelte&amp;logoColor=white" alt="Svelte 5.29 or newer in the 5.x series" /></a>
-  <a href="https://github.com/ndom91/svelte-infinite/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-ff3e00" alt="MIT license" /></a>
+  <a href="https://www.npmjs.com/package/svelte-infinite"><img src="https://img.shields.io/npm/v/svelte-infinite?style=for-the-badge&amp;labelColor=000000&amp;color=ff3e00&amp;label=npm" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/svelte-infinite"><img src="https://img.shields.io/npm/dm/svelte-infinite?style=for-the-badge&amp;labelColor=000000&amp;color=ff3e00" alt="Monthly npm downloads" /></a>
+  <a href="https://svelte.dev"><img src="https://img.shields.io/badge/Svelte-5.29%2B-ff3e00?style=for-the-badge&amp;labelColor=000000&amp;logo=svelte&amp;logoColor=ff3e00" alt="Svelte 5.29 or newer in the 5.x series" /></a>
+  <a href="https://github.com/ndom91/svelte-infinite/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-ff3e00?style=for-the-badge&amp;labelColor=000000" alt="MIT license" /></a>
 </p>
 
 <p align="center">
@@ -62,8 +62,6 @@ Wrap your list in `InfiniteLoader` and give it a function that fetches one page.
 Each loader creates its own controller and passes it to `loadMore` with a fresh abort signal. Pass your own [LoaderState](#loaderstate) if you need to reset the list from outside the callback.
 
 The loader starts fetching **200px before the end** of the list. After each successful request, it checks again so short pages can fill the viewport. If a request fails, the built-in **Retry** button tries the same offset because `users.length` hasn't changed.
-
-> These examples use v0.12.0. See the [v0.11.0 documentation](https://github.com/ndom91/svelte-infinite/tree/v0.11.0#readme) for the previous release.
 
 ## Examples
 
