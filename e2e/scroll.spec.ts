@@ -48,3 +48,39 @@ for (const edge of ["top", "left"] as const) {
     })
   }
 }
+
+for (const horizontal of [false, true]) {
+  const size = horizontal ? "width" : "height"
+  test(`ignores cross-axis clipping but detects bounded ${size} before and after overflow`, async ({
+    page
+  }) => {
+    await page.setContent(`
+      <main>
+        <section style="overflow-${horizontal ? "y" : "x"}: hidden; ${size}: max-content">
+          <div style="${size}: 3000px"></div>
+          <footer style="${size}: 10px"></footer>
+        </section>
+      </main>
+    `)
+    const roots = await page.evaluate(
+      async ({ horizontal, size }) => {
+        const { findScrollContainer }: typeof import("../src/lib/scroll") = await import(
+          new URL("/scroll.js", location.href).href
+        )
+        const outer = document.querySelector("main")!
+        const inner = document.querySelector("section")!
+        const target = document.querySelector("footer")!
+        const root = () => findScrollContainer(target, horizontal)?.tagName ?? "viewport"
+        const viewport = root()
+        outer.style.cssText = `overflow: auto; ${size}: 400px`
+        const nested = root()
+        inner.style.setProperty("max-" + size, "200px")
+        const overflowing = root()
+        inner.firstElementChild!.remove()
+        return [viewport, nested, overflowing, root()]
+      },
+      { horizontal, size }
+    )
+    expect(roots).toEqual(["viewport", "MAIN", "SECTION", "SECTION"])
+  })
+}

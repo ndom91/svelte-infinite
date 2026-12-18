@@ -19,7 +19,20 @@ export function findScrollContainer(node: Element, horizontal: boolean) {
     const style = getComputedStyle(parent)
     const overflow = horizontal ? style.overflowX : style.overflowY
     const value = overflow || style.overflow.split(" ").at(horizontal ? 0 : -1)
-    if (value === "auto" || value === "scroll") return parent
+    if (value === "scroll") return parent
+    if (value !== "auto") continue
+
+    // Clipping the other axis computes visible to auto, even on a wrapper
+    // that grows with its contents. Keep capped lists before they fill up.
+    if (
+      (horizontal ? style.overflowY : style.overflowX) === "hidden" &&
+      (horizontal ? style.maxWidth : style.maxHeight) === "none" &&
+      (horizontal
+        ? parent.scrollWidth <= parent.clientWidth
+        : parent.scrollHeight <= parent.clientHeight)
+    )
+      continue
+    return parent
   }
   return null
 }

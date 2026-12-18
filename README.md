@@ -324,7 +324,7 @@ const labels: Partial<Record<LoadStatus, string>> = { LOADING: "Fetching message
 
 ### Scroll containers
 
-The loader finds the nearest ancestor with `auto` or `scroll` overflow on the loading axis, even before the list fills it. Otherwise it uses the viewport. `distance` extends only the loading edge, in pixels. Negative or non-finite values fall back to 200. An explicit `intersectionOptions.rootMargin` overrides `distance`.
+The loader finds the nearest ancestor with `auto` or `scroll` overflow on the loading axis, even before the list fills it. It skips an `auto` ancestor that hides overflow on the other axis and has neither a scroll range nor a maximum size on the loading axis. If no ancestor qualifies, it uses the viewport. `distance` extends only the loading edge, in pixels. Negative or non-finite values fall back to 200. An explicit `intersectionOptions.rootMargin` overrides `distance`.
 
 | To do this                          | Pass this prop                              |
 | ----------------------------------- | ------------------------------------------- |
