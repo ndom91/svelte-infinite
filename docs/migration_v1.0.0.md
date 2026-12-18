@@ -1,13 +1,13 @@
 # Migrating to Svelte Infinite v1.0.0
 
-You can upgrade directly from **v0.5.2** or any later 0.x release. You can keep `InfiniteLoader`, `triggerLoad`, your keyed list, and a separate `new LoaderState()` per list. Existing zero-argument async callbacks still work.
+Upgrade directly to **v1.0.0** from **v0.5.2** or any later 0.x release. Keep `InfiniteLoader`, `triggerLoad`, your keyed list and a separate `new LoaderState()` per list. Existing zero-argument async callbacks still work.
 
 **Coming from v0.14.1?** Check the [removed API](#removed-api), [loop limits](#loop-protection) and [error logging](#errors-and-retries). If you last used v0.5.2, also check how your app handles the first page, retries, resets and nested scrolling.
 
 ## Upgrade checklist
 
-- Use **Svelte 5.29.0 or later within 5.x**. The loader uses Svelte attachments. v0.5.2 accepted earlier Svelte 5 versions and v0.6.0 still declared a lower minimum. SvelteKit remains optional.
-- Once v1 is published, run `pnpm add svelte-infinite@^1` or the equivalent for your package manager. Update any wrapper’s peer dependencies too. A range like `^0.5.2` will never select v1.
+- Use **Svelte 5.29.0 or later within 5.x**. v1 requires Svelte attachments. SvelteKit remains optional.
+- Install v1 with `pnpm add svelte-infinite@^1` or the equivalent for your package manager. Update any wrapper’s peer dependencies too. A range like `^0.5.2` excludes v1.
 - Search component markup, spread props, wrappers, mocks and tests for the names below. Run your type checker after editing.
 - Test an empty list, a single nonempty page, a failed request followed by a retry, and a reset during a slow request.
 
