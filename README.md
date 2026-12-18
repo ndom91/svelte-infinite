@@ -412,6 +412,8 @@ Pass a partial `LoaderMessages` object to translate or change the built-in text.
 
 Use [Svelte snippets](https://svelte.dev/docs/svelte/snippet) to customize the controls and messages at the loading edge. The example below reuses the [quick start](#quick-start) script. You can omit trailing snippet arguments that you don’t use.
 
+If you replace `loaderState`, saved `load` and `retry` callbacks from the previous controller do nothing. Use the callbacks supplied to the current snippets.
+
 | Snippet                         | When it appears                                                                                         |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `children()`                    | Your list items. Omit for a standalone loader.                                                          |

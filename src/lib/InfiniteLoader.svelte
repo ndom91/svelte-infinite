@@ -184,6 +184,14 @@
     return !manual && !loaderState.isError && canLoad()
   }
 
+  // Saved snippet actions survive resets, but must never load a replacement list.
+  const snippetAction = $derived.by(() => {
+    const state = loaderState
+    return async () => {
+      if (state === loaderState) await attemptLoad()
+    }
+  })
+
   async function attemptLoad() {
     if (!canLoad()) return
 
@@ -310,7 +318,7 @@
       {/if}
     {:else if loaderState.isError}
       {#if errorSnippet}
-        {@render errorSnippet(attemptLoad, !canLoad(), loaderState.cause)}
+        {@render errorSnippet(snippetAction, !canLoad(), loaderState.cause)}
       {:else}
         <div class="infinite-error" role="alert">
           <div class="infinite-error__label">
@@ -329,7 +337,7 @@
       {/if}
     {:else if manual}
       {#if loadButton}
-        {@render loadButton(attemptLoad, !canLoad())}
+        {@render loadButton(snippetAction, !canLoad())}
       {:else}
         <button
           class="infinite-load-more"

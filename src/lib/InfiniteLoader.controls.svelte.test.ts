@@ -154,6 +154,35 @@ it("does not steal focus when the reader moves on during a manual load", async (
   other.remove()
 })
 
+it.each(["loadButton", "error"] as const)(
+  "keeps a retained %s action scoped to its original controller",
+  async (snippet) => {
+    let getAction!: () => () => Promise<void>
+    const original = new LoaderState()
+    const replacement = new LoaderState()
+    if (snippet === "error") {
+      original.error()
+      replacement.error()
+    }
+    const { props, triggerLoad } = renderLoader({
+      manual: true,
+      loaderState: original,
+      [snippet]: createRawSnippet<[() => Promise<void>]>((action) => {
+        getAction = action
+        return { render: () => "<span>Control</span>" }
+      })
+    })
+    const saved = getAction()
+    props.loaderState = replacement
+    flushSync()
+    await saved()
+    expect(triggerLoad).not.toHaveBeenCalled()
+    await getAction()()
+    expect(triggerLoad).toHaveBeenCalledOnce()
+    expect(triggerLoad.mock.calls[0][0]).toBe(replacement)
+  }
+)
+
 it("ignores retained manual controls after unmount", async () => {
   let load!: () => Promise<void>
   const { destroy, triggerLoad } = renderLoader({
