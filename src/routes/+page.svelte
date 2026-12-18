@@ -116,13 +116,7 @@
     color: inherit;
     text-decoration: none;
     font-weight: 600;
-  }
-
-  a:hover {
-    color: #ffb59d;
-    text-decoration: underline;
-    text-decoration-color: var(--orange);
-    text-underline-offset: 0.3em;
+    cursor: pointer;
   }
 
   :focus-visible {
