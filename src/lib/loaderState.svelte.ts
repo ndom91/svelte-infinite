@@ -1,7 +1,7 @@
-import { untrack } from "svelte"
+import { onDestroy, untrack } from "svelte"
 
 // Reset must cancel work before an already queued response can run.
-export const cancelOnReset = new WeakMap<LoaderState, () => void>()
+const cancelOnReset = new WeakMap<LoaderState, () => void>()
 
 export const STATUS = {
   READY: "READY",
@@ -40,5 +40,82 @@ export class LoaderState {
   }
   error = () => {
     this.status = STATUS.ERROR
+  }
+}
+
+// One request owner per mounted loader. Status alone cannot tell us whether
+// a callback has settled, since it can call loaded() before its last await.
+export function createRequests(getState: () => LoaderState) {
+  let active = $state.raw<{ state: LoaderState; version: number; cancel: () => void }>()
+  let destroyed = false
+
+  const pending = $derived(
+    active?.state === getState() && active.version === active.state.resetVersion
+  )
+
+  $effect.pre(() => {
+    const state = getState()
+    const version = state.resetVersion
+    // A same-event retry can already own the new version.
+    untrack(() => {
+      if (active && (active.state !== state || active.version !== version)) active.cancel()
+    })
+  })
+
+  onDestroy(() => {
+    destroyed = true
+    active?.cancel()
+  })
+
+  async function run(
+    load: (state: LoaderState, signal: AbortSignal) => Promise<void>,
+    afterLoad: (isCurrent: () => boolean) => void | Promise<void>,
+    cleanup?: () => void
+  ) {
+    const state = getState()
+    const version = state.resetVersion
+    active?.cancel()
+    const controller = new AbortController()
+    const request = { state, version, cancel }
+    active = request
+    cancelOnReset.set(state, cancel)
+    const isCurrent = () => active === request && pending
+
+    function finish() {
+      if (active !== request) return
+      active = undefined
+      cancelOnReset.delete(state)
+      cleanup?.()
+    }
+
+    function cancel() {
+      finish()
+      if (state.resetVersion === version && state.status === STATUS.LOADING) {
+        state.status = STATUS.READY
+      }
+      controller.abort()
+    }
+
+    state.status = STATUS.LOADING
+    try {
+      await load(state, controller.signal)
+      if (!isCurrent()) return
+      if (state.status === STATUS.LOADING) state.loaded()
+      const restoration = afterLoad(isCurrent)
+      if (restoration) await restoration
+    } catch (error) {
+      if (!isCurrent()) return
+      console.error(error)
+      state.error()
+    } finally {
+      finish()
+    }
+  }
+
+  return {
+    get busy() {
+      return destroyed || pending
+    },
+    run
   }
 }

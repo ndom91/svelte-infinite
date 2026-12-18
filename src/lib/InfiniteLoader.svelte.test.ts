@@ -753,7 +753,7 @@ it("clears automatic cooldown when entering manual mode and keeps retries availa
   vi.useFakeTimers()
   const manual = writable(false)
   const mode = fromStore(manual)
-  const triggerLoad = vi.fn(async (_state: LoaderState) => {})
+  const triggerLoad = vi.fn<ComponentProps<typeof InfiniteLoader>["triggerLoad"]>(async () => {})
   const component = mount(InfiniteLoader, {
     target: document.body,
     props: {
@@ -953,4 +953,14 @@ it("does not steal focus when the reader moves on during a manual load", async (
   expect(document.activeElement).toBe(other)
   other.remove()
   await unmount(component)
+})
+
+it("releases a settled request before later reset and unmount", async () => {
+  const { component, loaderState, triggerLoad } = renderLoader()
+  Observer.current.intersect()
+  await tick()
+  const signal = triggerLoad.mock.calls[0][1]
+  loaderState.reset()
+  await unmount(component)
+  expect(signal.aborted).toBe(false)
 })

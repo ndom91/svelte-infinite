@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onDestroy, tick, untrack, type Snippet } from "svelte"
-  import { STATUS, LoaderState, cancelOnReset } from "./loaderState.svelte.js"
+  import { tick, untrack, type Snippet } from "svelte"
+  import { STATUS, LoaderState, createRequests } from "./loaderState.svelte.js"
   import { findScrollContainer, margins, trackPosition } from "./scroll.js"
 
   type InfiniteLoaderProps = {
@@ -62,19 +62,10 @@
 
   let targetNode: HTMLDivElement
   let defaultButton = $state<HTMLButtonElement>()
-  let request = $state.raw<{
-    state: LoaderState
-    version: number
-    controller: AbortController
-    position?: ReturnType<typeof trackPosition>
-  }>()
-  const pending = $derived(
-    request?.state === loaderState && request.version === loaderState.resetVersion
-  )
+  const requests = createRequests(() => loaderState)
   let coolingOff = $state(false)
   let loadTimes: number[] = []
   let coolingOffTimer: ReturnType<typeof setTimeout> | undefined
-  let destroyed = false
 
   const showLoading = $derived(loaderState.status === STATUS.LOADING)
   const showError = $derived(loaderState.status === STATUS.ERROR)
@@ -101,36 +92,14 @@
 
   // Reset even when the controller was already READY or a request is still in flight.
   $effect.pre(() => {
-    const state = loaderState
-    const version = state.resetVersion
+    void loaderState.resetVersion
     coolingOff = false
     loadTimes = []
-    // A retry can already belong to this version when the effect runs.
-    untrack(() => {
-      if (request && (request.state !== state || request.version !== version)) cancelRequest()
-    })
     return () => clearTimeout(coolingOffTimer)
   })
 
-  function clearRequest() {
-    if (!request) return
-    cancelOnReset.delete(request.state)
-    request.position?.stop()
-    request = undefined
-  }
-
-  function cancelRequest() {
-    if (!request) return
-    const { state, version, controller } = request
-    clearRequest()
-    if (state.resetVersion === version && state.status === STATUS.LOADING) {
-      state.status = STATUS.READY
-    }
-    controller.abort()
-  }
-
   function trackLoad() {
-    if (destroyed || loaderState.status !== STATUS.READY) return
+    if (loaderState.status !== STATUS.READY) return
 
     const now = performance.now()
     loadTimes = loadTimes.filter((time) => now - time < loopDetectionTimeout)
@@ -153,50 +122,36 @@
   async function attemptLoad() {
     const state = loaderState
     if (
-      destroyed ||
       disabled ||
-      pending ||
+      requests.busy ||
       (!manual && coolingOff && !showError) ||
       (state.status !== STATUS.READY && state.status !== STATUS.ERROR)
     ) {
       return
     }
 
-    const version = state.resetVersion
-    cancelRequest()
     const automatic = !manual
     const edge = direction
     const position = prepend
       ? trackPosition(targetNode, resolveRoot(targetNode) ?? document, horizontal)
       : undefined
-    const controller = new AbortController()
-    const current = { state, version, position, controller }
-    request = current
-    cancelOnReset.set(state, cancelRequest)
-    const isCurrent = () => !destroyed && request === current && pending
-    state.status = STATUS.LOADING
-    try {
-      await triggerLoad(state, controller.signal)
-      if (!isCurrent()) return
-      if (state.status === STATUS.LOADING) state.loaded()
-      if (automatic && !manual) trackLoad()
-      if (position && !showError) {
-        await tick()
-        if (
-          isCurrent() &&
-          direction === edge &&
-          position.scroller === (resolveRoot(targetNode) ?? document)
-        ) {
-          position.restore()
-        }
-      }
-    } catch (error) {
-      if (!isCurrent()) return
-      console.error(error)
-      state.error()
-    } finally {
-      if (request === current) clearRequest()
-    }
+    await requests.run(
+      triggerLoad,
+      (isCurrent) => {
+        if (automatic && !manual) trackLoad()
+        if (!position || showError) return
+        return tick().then(() => {
+          if (
+            isCurrent() &&
+            direction === edge &&
+            position.scroller === (resolveRoot(targetNode) ?? document)
+          ) {
+            position.restore()
+          }
+        })
+      },
+      position?.stop
+    )
   }
 
   async function activateButton() {
@@ -211,14 +166,10 @@
     }
   }
 
-  onDestroy(() => {
-    destroyed = true
-    cancelRequest()
-  })
-
   function observeIntersection(node: HTMLElement) {
     // Re-observe after each load so a short page can still fill the viewport.
-    if (manual || disabled || pending || coolingOff || loaderState.status !== STATUS.READY) return
+    if (manual || disabled || requests.busy || coolingOff || loaderState.status !== STATUS.READY)
+      return
 
     const state = loaderState
     const version = state.resetVersion
@@ -295,13 +246,13 @@
       {/if}
     {:else if showError}
       {#if errorSnippet}
-        {@render errorSnippet(attemptLoad, disabled || pending)}
+        {@render errorSnippet(attemptLoad, disabled || requests.busy)}
       {:else}
         <div class="infinite-error" role="alert">
           <div class="infinite-error__label">Oops, something went wrong</div>
           <button
             class="infinite-error__btn"
-            disabled={disabled || pending}
+            disabled={disabled || requests.busy}
             bind:this={defaultButton}
             onclick={activateButton}
             type="button"
@@ -312,12 +263,12 @@
       {/if}
     {:else if manual}
       {#if loadButton}
-        {@render loadButton(attemptLoad, disabled || pending)}
+        {@render loadButton(attemptLoad, disabled || requests.busy)}
       {:else}
         <button
           class="infinite-load-more"
           type="button"
-          disabled={disabled || pending}
+          disabled={disabled || requests.busy}
           bind:this={defaultButton}
           onclick={activateButton}
         >

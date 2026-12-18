@@ -6,8 +6,8 @@ Keep the published library small, free of runtime dependencies and usable withou
 ## Project map
 
 - [src/lib/index.ts](src/lib/index.ts) exports the public API, `InfiniteLoader` and `LoaderState`.
-- [InfiniteLoader.svelte](src/lib/InfiniteLoader.svelte) owns observation, request lifetime, loop protection and status snippets.
-- [loaderState.svelte.ts](src/lib/loaderState.svelte.ts) owns reactive status, first-load state and reset versions.
+- [InfiniteLoader.svelte](src/lib/InfiniteLoader.svelte) owns observation, load eligibility, loop protection and status snippets.
+- [loaderState.svelte.ts](src/lib/loaderState.svelte.ts) owns reactive status, first-load state, reset versions and request lifetime.
 - [scroll.ts](src/lib/scroll.ts) handles scroll containers, directional margins and position preservation.
 - [src/routes](src/routes) contains the demo and its paginated API. The delay and occasional failures are intentional.
 - Edit source files directly. The build regenerates `dist/` and `.svelte-kit/`.
