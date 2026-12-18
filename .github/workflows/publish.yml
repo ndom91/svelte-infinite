@@ -13,51 +13,9 @@ concurrency:
 jobs:
   build:
     if: github.repository == 'ndom91/svelte-infinite' && github.event.created && !github.event.deleted
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
     permissions:
       contents: read
-    outputs:
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-
-      - name: Verify the tag before installing dependencies
-        run: |
-          git merge-base --is-ancestor HEAD origin/main || {
-            echo "::error::Release commits must be on main"
-            exit 1
-          }
-          node <<'NODE'
-          const { name, version } = require('./package.json')
-          if (name !== 'svelte-infinite' || process.env.GITHUB_REF_NAME !== 'v' + version) {
-            throw new Error(`Tag ${process.env.GITHUB_REF_NAME} does not match ${name}@${version}`)
-          }
-          NODE
-
-      - run: corepack enable pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm check
-      - run: pnpm test run
-      - run: pnpm build
-      - run: npm pack --ignore-scripts
-
-      - id: upload
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: npm-package-${{ github.run_attempt }}
-          path: svelte-infinite-*.tgz
-          if-no-files-found: error
-          retention-days: 7
+    uses: ./.github/workflows/ci.yml
 
   publish:
     needs: build

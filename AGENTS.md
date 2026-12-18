@@ -46,7 +46,7 @@ Add regression tests for changed behavior. [vite.config.ts](vite.config.ts) sele
 - Run `pnpm test run src/lib/InfiniteLoader.svelte.test.ts` for core component checks or `pnpm test run src/lib/InfiniteLoader` to include controls, requests, scrolling, cooldowns and server rendering. Reuse [the reactive fixture](src/test/loader.svelte.ts) for client tests.
 - Verify layout and scrolling changes in a real browser. jsdom simulates geometry. Check nested containers, both axes and native anchoring where relevant.
 
-For library changes, run the same checks as CI.
+For library changes, run the same checks as [CI](.github/workflows/ci.yml). Pull requests, pushes to `main` and the release workflow share these checks.
 
 ```sh
 pnpm lint

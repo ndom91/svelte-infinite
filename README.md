@@ -355,7 +355,7 @@ pnpm dev
 
 The [demo](https://github.com/ndom91/svelte-infinite/tree/main/src/routes) delays each API request by one second and intentionally fails 10% of requests so you can test retries.
 
-Before opening a pull request, run the project checks.
+[CI](https://github.com/ndom91/svelte-infinite/actions/workflows/ci.yml) runs on pull requests and pushes to `main`. Run the same checks locally before opening a pull request.
 
 ```sh
 pnpm lint
