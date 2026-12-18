@@ -65,6 +65,8 @@ The loader starts fetching **200px before the end** of the list. After each succ
 
 ## Examples
 
+Try the [live demo](https://svelte-5-infinite.vercel.app). Scroll down in **Feed**, scroll up in **Chat**, move sideways in **Cards**, or use the **Load more** button in **Manual**. Switching examples cancels any pending request and starts again with the first page.
+
 [Chat history](#chat-history) · [Horizontal cards](#horizontal-cards) · [Load more button](#load-more-button) · [Standalone loader](#standalone-loader) · [Search and filters](#search-and-filters) · [SvelteKit and SSR](#sveltekit-and-ssr)
 
 ### Chat history

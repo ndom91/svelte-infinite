@@ -1,32 +1,11 @@
 <script lang="ts">
-  import { resolve } from "$app/paths"
-  import { InfiniteLoader, LoaderState, LoadResult, type LoadHandler } from "#lib"
-  import type { PageProps, PageData } from "./$types"
+  import type { PageProps } from "./$types"
   import logo from "../assets/SvelteLogo.svg"
-  import UserCard from "./lib/UserCard.svelte"
+  import DemoList from "./lib/DemoList.svelte"
 
   const { data }: PageProps = $props()
-  let allItems = $derived(data.items)
-  const loaderState = $derived.by(() => {
-    const state = new LoaderState({ initiallyLoaded: data.items.length > 0 })
-    if (data.items.length >= data.totalCount) state.complete()
-    return state
-  })
-
-  const loadMore: LoadHandler = async (state, signal) => {
-    const response = await fetch(`${resolve("/api/data")}?skip=${allItems.length}`, { signal })
-    if (signal.aborted) return
-    if (!response.ok) {
-      state.error()
-      return
-    }
-
-    const { items, totalCount }: PageData = await response.json()
-    if (signal.aborted) return
-    if (!items.length) return LoadResult.empty
-    allItems = [...allItems, ...items]
-    return allItems.length >= totalCount ? LoadResult.complete : LoadResult.loaded
-  }
+  const examples = ["Feed", "Chat", "Cards", "Manual"] as const
+  let mode = $state<(typeof examples)[number]>("Feed")
 </script>
 
 <main>
@@ -47,26 +26,17 @@
     </a>
   </header>
 
-  <div class="summary">
-    <strong>{loaderState.isComplete ? "End of list." : "Scroll to load more."}</strong>
-    <p>10% of requests fail so you can test retries.</p>
-    <span>{allItems.length} / {data.totalCount} loaded</span>
+  <div class="examples" role="group" aria-label="Examples">
+    {#each examples as example (example)}
+      <button type="button" aria-pressed={mode === example} onclick={() => (mode = example)}>
+        {example}
+      </button>
+    {/each}
   </div>
 
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to focus the scroll container.) -->
-  <section aria-label="Infinite scrolling demo" tabindex="0">
-    <InfiniteLoader
-      {loaderState}
-      triggerLoad={loadMore}
-      messages={{ error: "Could not load the next page.", retry: "Try again" }}
-      loopProtection={{ windowMs: 7500 }}
-      distance={500}
-    >
-      {#each allItems as user (user.id)}
-        <UserCard {user} />
-      {/each}
-    </InfiniteLoader>
-  </section>
+  {#key mode}
+    <DemoList {mode} {data} />
+  {/key}
 </main>
 
 <style>
@@ -90,7 +60,6 @@
   }
 
   header,
-  .summary,
   h1,
   a {
     display: flex;
@@ -98,13 +67,9 @@
     gap: 0.75rem;
   }
 
-  header,
-  .summary {
+  header {
     justify-content: space-between;
     padding-inline: var(--gutter);
-  }
-
-  header {
     background: #242328;
     color: white;
     padding-block: 1.25rem;
@@ -130,36 +95,34 @@
     outline-offset: 3px;
   }
 
-  .summary {
-    gap: 0.375rem;
-    flex-wrap: wrap;
-    padding-block: 1rem;
-    background: #fff5f0;
-    border-bottom: 1px solid #f6dfd5;
-    color: #573b31;
+  .examples {
+    display: flex;
+    padding-inline: var(--gutter);
+    gap: 1.75rem;
+    border-bottom: 1px solid #e8e7ea;
   }
 
-  strong {
+  button {
+    background: transparent;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    padding: 0.75rem 0.125rem 0.5625rem;
+    color: #625e68;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  button:hover,
+  button[aria-pressed="true"] {
     color: #b22f00;
   }
 
-  .summary span {
-    margin-left: auto;
-    white-space: nowrap;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
+  button[aria-pressed="true"] {
+    border-color: var(--orange);
   }
 
-  section {
-    overflow-y: auto;
-  }
-
-  section:focus-visible {
-    outline-offset: -3px;
-  }
-
-  section :global(.infinite-spinner) {
-    color: var(--orange);
+  button:focus-visible {
+    outline-offset: -2px;
   }
 
   @media (max-width: 46rem), (max-height: 32rem) {
@@ -171,22 +134,17 @@
       box-shadow: none;
     }
 
-    header,
-    .summary {
+    header {
       padding-block: 0.75rem;
-    }
-
-    .summary {
-      font-size: 0.9375rem;
-    }
-
-    .summary p {
-      order: 1;
-      width: 100%;
     }
   }
 
   @media (max-width: 35rem) {
+    .examples {
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
     h1 img {
       width: 26px;
       height: auto;

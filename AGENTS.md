@@ -10,7 +10,7 @@ Keep the published library small, free of runtime dependencies and usable withou
 - [loopGuard.svelte.ts](src/lib/loopGuard.svelte.ts) tracks automatic loads and owns the cooldown timer.
 - [loaderState.svelte.ts](src/lib/loaderState.svelte.ts) owns reactive status, first-load state, reset versions and request lifetime.
 - [scroll.ts](src/lib/scroll.ts) handles scroll containers, directional margins and position preservation.
-- [src/routes](src/routes) contains the demo and its paginated API. The delay and occasional failures are intentional.
+- [src/routes](src/routes) contains the demo and its paginated API. The delay and occasional failures are intentional. [DemoList.svelte](src/routes/lib/DemoList.svelte) is remounted for each example so requests and scroll positions stay independent.
 - Edit source files directly. The build regenerates `dist/` and `.svelte-kit/`.
 
 ## Development

@@ -2,16 +2,17 @@
   import { AvatarMarble } from "svelte-boring-avatars"
   import type { PageData } from "../$types"
 
-  const { user }: { user: PageData["items"][number] } = $props()
+  const { user, chat, cards }: { user: PageData["items"][number]; chat: boolean; cards: boolean } =
+    $props()
   const colors = ["#ff3e00", "#ffae6b", "#ffdc72", "#08b7aa", "#3474ed", "#7848db", "#fa76bc"]
 </script>
 
-<article>
+<article class:chat class:cards>
   <div class="avatar" aria-hidden="true">
     <AvatarMarble name={String(user.id)} size={72} {colors} />
   </div>
-  <p>{user.body}</p>
-  <span>#{user.id}</span>
+  <p>{chat ? user.body.split(".")[0] + "." : user.body}</p>
+  {#if !chat}<span>#{user.id}</span>{/if}
 </article>
 
 <style>
@@ -64,5 +65,49 @@
       font-size: 1rem;
       line-height: 1.5;
     }
+  }
+
+  .chat {
+    gap: 0.75rem;
+    padding-block: 0.5rem;
+    border: 0;
+  }
+  .chat .avatar {
+    width: 2.5rem;
+  }
+  .chat p {
+    max-width: 70%;
+    background: #f3f3f5;
+    border-radius: 1rem 1rem 1rem 0.25rem;
+    padding: 0.625rem 1rem;
+    font-size: 1rem;
+  }
+  .chat:nth-of-type(even) {
+    flex-direction: row-reverse;
+  }
+  .chat:nth-of-type(even) p {
+    background: #fff0e9;
+    border-radius: 1rem 1rem 0.25rem 1rem;
+  }
+
+  .cards {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+    width: min(17rem, 72vw);
+    padding: 1.5rem;
+    margin-right: 1rem;
+    border: 1px solid #e8e7ea;
+    border-radius: 1rem;
+    position: relative;
+  }
+  .cards span {
+    position: absolute;
+    top: 1.5rem;
+    right: 1.5rem;
+  }
+  .cards p {
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
   }
 </style>
