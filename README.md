@@ -315,15 +315,15 @@ Read `status` for `READY`, `LOADING`, `COMPLETE` or `ERROR`. Use `isFirstLoad` t
 
 Use [Svelte snippets](https://svelte.dev/docs/svelte/snippet) to customize the controls and messages at the loading edge.
 
-| Snippet                      | When it appears                                                   |
-| ---------------------------- | ----------------------------------------------------------------- |
-| `children()`                 | Your list items. Omit for a standalone loader.                    |
-| `loading()`                  | While a request is loading. Replaces the spinner and text.        |
-| `loadButton(load, disabled)` | When ready in manual mode. Forward both arguments to your button. |
-| `error(retry)`               | After a failed request. Call `retry()` to try again.              |
-| `noResults()`                | The list completed without any results.                           |
-| `noData()`                   | The list reached the end after displaying results.                |
-| `coolingOff()`               | During a pause triggered by loop protection.                      |
+| Snippet                      | When it appears                                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| `children()`                 | Your list items. Omit for a standalone loader.                                                 |
+| `loading()`                  | While a request is loading. Replaces the spinner and text.                                     |
+| `loadButton(load, disabled)` | When ready in manual mode. Forward both arguments to your button.                              |
+| `error(retry, disabled)`     | After a failed request. Forward `disabled` to the retry control while paused or still pending. |
+| `noResults()`                | The list completed without any results.                                                        |
+| `noData()`                   | The list reached the end after displaying results.                                             |
+| `coolingOff()`               | During a pause triggered by loop protection.                                                   |
 
 ```svelte
 <InfiniteLoader {loaderState} triggerLoad={loadMore}>
@@ -336,8 +336,8 @@ Use [Svelte snippets](https://svelte.dev/docs/svelte/snippet) to customize the c
       <progress></progress>
     </label>
   {/snippet}
-  {#snippet error(retry)}
-    <button type="button" onclick={retry}>Try again</button>
+  {#snippet error(retry, disabled)}
+    <button type="button" {disabled} onclick={retry}>Try again</button>
   {/snippet}
 </InfiniteLoader>
 ```

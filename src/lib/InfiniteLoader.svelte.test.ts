@@ -869,3 +869,47 @@ it("keeps a replacement controller's server data when its key changes too", asyn
   expect(next.status).toBe("READY")
   await unmount(component)
 })
+
+it("reports pending and disabled retries to custom error controls", async () => {
+  const page = Promise.withResolvers<void>()
+  const disabled = writable(false)
+  const paused = fromStore(disabled)
+  let retry!: () => Promise<void>
+  let unavailable!: () => boolean
+  const triggerLoad = vi.fn(async (state: LoaderState) => {
+    state.error()
+    await page.promise
+  })
+  const component = mount(InfiniteLoader, {
+    target: document.body,
+    props: {
+      get disabled() {
+        return paused.current
+      },
+      triggerLoad,
+      error: createRawSnippet<[() => Promise<void>, boolean]>((getRetry, getDisabled) => {
+        retry = getRetry()
+        unavailable = getDisabled
+        return { render: () => "<span>Try again</span>" }
+      })
+    }
+  })
+  flushSync()
+  Observer.current.intersect()
+  flushSync()
+  expect(unavailable()).toBe(true)
+  await retry()
+  page.resolve()
+  await vi.waitFor(() => expect(unavailable()).toBe(false))
+  disabled.set(true)
+  flushSync()
+  expect(unavailable()).toBe(true)
+  await retry()
+  expect(triggerLoad).toHaveBeenCalledOnce()
+  disabled.set(false)
+  flushSync()
+  expect(unavailable()).toBe(false)
+  await retry()
+  expect(triggerLoad).toHaveBeenCalledTimes(2)
+  await unmount(component)
+})

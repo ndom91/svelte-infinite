@@ -32,7 +32,8 @@
     noResults?: Snippet
     noData?: Snippet
     coolingOff?: Snippet
-    error?: Snippet<[() => Promise<void>]>
+    /** Retry is unavailable while disabled or the previous callback is still settling. */
+    error?: Snippet<[retry: () => Promise<void>, disabled: boolean]>
     unstyled?: boolean
   }
 
@@ -280,7 +281,7 @@
       {/if}
     {:else if showError}
       {#if errorSnippet}
-        {@render errorSnippet(attemptLoad)}
+        {@render errorSnippet(attemptLoad, disabled || pending)}
       {:else}
         <div class="infinite-error" role="alert">
           <div class="infinite-error__label">Oops, something went wrong</div>
