@@ -88,11 +88,12 @@ export function trackPosition(target: Element, scroller: Element | Document, hor
     stop: () => scroller.removeEventListener("scroll", savePosition),
     restore() {
       // Only compensate for movement the browser didn't already handle.
-      if (anchor?.isConnected) {
-        root[scroll] += anchor.getBoundingClientRect()[edge] - viewportStart() - offset
-      } else {
-        root[scroll] = root[extent] - distanceFromEnd
-      }
+      const next = anchor?.isConnected
+        ? root[scroll] + anchor.getBoundingClientRect()[edge] - viewportStart() - offset
+        : root[extent] - distanceFromEnd
+      // CSS smooth scrolling would leave the target visible when observation resumes.
+      if (root.scrollTo) root.scrollTo({ [edge]: next, behavior: "instant" })
+      else root[scroll] = next
     }
   }
 }

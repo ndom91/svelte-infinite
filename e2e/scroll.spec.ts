@@ -84,3 +84,43 @@ for (const horizontal of [false, true]) {
     expect(roots).toEqual(["viewport", "MAIN", "SECTION", "SECTION"])
   })
 }
+
+for (const edge of ["top", "left"] as const) {
+  for (const viewport of [true, false]) {
+    test(`restores the ${edge} immediately with smooth scrolling on the ${viewport ? "document" : "element"}`, async ({
+      page
+    }) => {
+      await page.setContent(`
+        <!doctype html>
+        <style>
+          html, main { scroll-behavior: smooth; overflow-anchor: none }
+          main {
+            display: flex;
+            flex-direction: ${edge === "top" ? "column" : "row"};
+            ${viewport ? "" : "overflow: auto; height: 200px; width: 200px"}
+          }
+          article { flex: 0 0 100px; min-height: 10px }
+        </style>
+        <main><div></div>${"<article></article>".repeat(20)}</main>
+      `)
+      const drift = await page.evaluate(
+        async ({ edge, viewport }) => {
+          const { trackPosition }: typeof import("../src/lib/scroll") = await import(
+            new URL("/scroll.js", location.href).href
+          )
+          const list = document.querySelector("main")!
+          const target = list.firstElementChild!
+          const row = list.querySelector("article")!
+          const before = row.getBoundingClientRect()[edge]
+          const position = trackPosition(target, viewport ? document : list, edge === "left")
+          target.after(document.createElement("article"))
+          position.stop()
+          position.restore()
+          return row.getBoundingClientRect()[edge] - before
+        },
+        { edge, viewport }
+      )
+      expect(drift).toBe(0)
+    })
+  }
+}
