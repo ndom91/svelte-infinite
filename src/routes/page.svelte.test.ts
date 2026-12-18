@@ -77,7 +77,6 @@ it("cancels the old example and starts manual loading from the server page", asy
   try {
     flushSync()
     Observer.current.intersect()
-    flushSync()
     const signal = fetchPage.mock.calls[0][1]?.signal
     const manual = [...document.querySelectorAll("button")].find(
       (button) => button.textContent?.trim() === "Manual"

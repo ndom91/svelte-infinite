@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest"
-import { createRawSnippet, flushSync, tick } from "svelte"
-import { LoaderState, LoadResult } from "./index.js"
+import { createRawSnippet, flushSync, mount, tick, unmount } from "svelte"
+import { LoaderState, LoadResult, type LoadHandler } from "./index.js"
+import ConditionalLoader from "../test/ConditionalLoader.svelte"
 import { Observer } from "../test/observer"
 import { renderLoader } from "../test/loader.svelte.js"
 
@@ -209,3 +210,32 @@ it("releases a settled request before later reset and unmount", async () => {
   await destroy()
   expect(signal.aborted).toBe(false)
 })
+
+it.each([true, false])(
+  "aborts a same-event unmount and preserves explicit errors (error %s)",
+  async (fail) => {
+    const loaderState = new LoaderState()
+    const pending = Promise.withResolvers<LoadResult>()
+    const triggerLoad = vi.fn<LoadHandler>(() => pending.promise)
+    const component = mount(ConditionalLoader, {
+      target: document.body,
+      props: { loaderState, triggerLoad, manual: true }
+    })
+    try {
+      flushSync()
+      const loading = loaderState.load()
+      if (fail) loaderState.error("offline")
+      component.hide()
+      flushSync()
+      expect(triggerLoad.mock.calls[0][1].aborted).toBe(true)
+      expect(loaderState.status).toBe(fail ? "ERROR" : "READY")
+      expect(loaderState.canLoad).toBe(false)
+      expect(loaderState.isPending).toBe(false)
+      pending.resolve(LoadResult.complete)
+      await loading
+      expect(loaderState.hasResults).toBe(false)
+    } finally {
+      await unmount(component)
+    }
+  }
+)

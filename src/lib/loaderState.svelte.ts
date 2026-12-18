@@ -2,7 +2,7 @@ import { onDestroy, untrack } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
 
 // Reset must cancel work before an already queued response can run.
-const cancelOnReset = new WeakMap<LoaderState, () => void>()
+const requests = new WeakMap<LoaderState, { cancel: () => void; loading: boolean }>()
 
 type Controls = {
   getState: () => LoaderState
@@ -71,6 +71,9 @@ export class LoaderState {
   }
   set status(value: keyof typeof STATUS) {
     this.#status = value
+    // A teardown can see the previous reactive status during a same-batch unmount.
+    const request = requests.get(this)
+    if (request) request.loading = value === STATUS.LOADING
     if (value !== STATUS.ERROR) this.#cause = undefined
   }
 
@@ -168,7 +171,7 @@ export class LoaderState {
     this.#resetVersion = untrack(() => this.#resetVersion) + 1
     this.isFirstLoad = true
     this.status = STATUS.READY
-    const cancel = cancelOnReset.get(this)
+    const cancel = requests.get(this)?.cancel
     if (cancel) untrack(cancel)
   }
 
@@ -182,25 +185,21 @@ export class LoaderState {
 // One request owner per mounted loader. Status alone cannot tell us whether
 // a callback has settled, since it can call loaded() before its last await.
 export function createRequests(getState: () => LoaderState) {
-  let active = $state.raw<{ state: LoaderState; version: number; cancel: () => void }>()
+  // Keep the live cancellation handle outside Svelte's teardown snapshot.
+  let cancelActive: (() => void) | undefined
+  let owner = $state.raw<LoaderState>()
   let destroyed = false
-
-  const pending = $derived(
-    active?.state === getState() && active.version === active.state.resetVersion
-  )
 
   $effect.pre(() => {
     const state = getState()
-    const version = state.resetVersion
-    // A same-event retry can already own the new version.
     untrack(() => {
-      if (active && (active.state !== state || active.version !== version)) active.cancel()
+      if (owner !== state) cancelActive?.()
     })
   })
 
   onDestroy(() => {
     destroyed = true
-    active?.cancel()
+    cancelActive?.()
   })
 
   async function run(
@@ -210,23 +209,27 @@ export function createRequests(getState: () => LoaderState) {
   ) {
     const state = getState()
     const version = state.resetVersion
-    active?.cancel()
+    cancelActive?.()
     const controller = new AbortController()
-    const request = { state, version, cancel }
-    active = request
-    cancelOnReset.set(state, cancel)
-    const isCurrent = () => active === request && pending
+    const request = { cancel, loading: true }
+    cancelActive = cancel
+    owner = state
+    requests.set(state, request)
+    const isCurrent = () =>
+      cancelActive === cancel && getState() === state && state.resetVersion === version
 
     function finish() {
-      if (active !== request) return
-      active = undefined
-      cancelOnReset.delete(state)
+      if (cancelActive !== cancel) return
+      cancelActive = undefined
+      owner = undefined
+      if (requests.get(state) === request) requests.delete(state)
       cleanup?.()
     }
 
     function cancel() {
+      const clearLoading = request.loading && requests.get(state) === request
       finish()
-      if (state.resetVersion === version && state.isLoading) {
+      if (clearLoading) {
         state.status = STATUS.READY
       }
       controller.abort()
@@ -254,7 +257,7 @@ export function createRequests(getState: () => LoaderState) {
 
   return {
     get busy() {
-      return destroyed || pending
+      return destroyed || owner === getState()
     },
     run
   }
