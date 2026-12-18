@@ -201,7 +201,7 @@ it("accounts for scrolling during a top load and stops tracking after it settles
   await unmount(component)
 })
 
-it("releases the scroll listener on unmount and lets the controller settle", async () => {
+it("aborts pending work on unmount without marking the page loaded", async () => {
   const root = document.createElement("div")
   const remove = vi.spyOn(root, "removeEventListener")
   const { component, triggerLoad, loaderState } = renderLoader({
@@ -212,6 +212,8 @@ it("releases the scroll listener on unmount and lets the controller settle", asy
   triggerLoad.mockReturnValueOnce(request.promise)
   Observer.current.intersect()
   await unmount(component)
+  expect(triggerLoad.mock.calls[0][1].aborted).toBe(true)
+  expect(loaderState.isFirstLoad).toBe(true)
   expect(remove).toHaveBeenCalledWith("scroll", expect.any(Function))
   vi.spyOn(root, "scrollHeight", "get").mockReturnValue(200)
   request.resolve()
@@ -438,6 +440,45 @@ it("keeps a top retry pending when reset and retry happen in the same event", as
   expect(root.scrollTop).toBe(290)
 })
 
+it("cancels the previous request on key or controller changes without showing an error", async () => {
+  const query = writable("first")
+  const key = fromStore(query)
+  const state = new LoaderState()
+  const controllers = writable(state)
+  const selected = fromStore(controllers)
+  const triggerLoad = vi.fn(
+    (_state: LoaderState, signal: AbortSignal) =>
+      new Promise<void>((_, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason))
+      })
+  )
+  const component = mount(InfiniteLoader, {
+    target: document.body,
+    props: {
+      get loaderState() {
+        return selected.current
+      },
+      get resetKey() {
+        return key.current
+      },
+      triggerLoad
+    }
+  })
+  flushSync()
+  Observer.current.intersect()
+  query.set("second")
+  await tick()
+  expect(triggerLoad.mock.calls[0][1].aborted).toBe(true)
+  Observer.current.intersect()
+  expect(triggerLoad.mock.calls[1][1].aborted).toBe(false)
+  controllers.set(new LoaderState())
+  await tick()
+  expect(triggerLoad.mock.calls[1][1].aborted).toBe(true)
+  expect(state.status).toBe("READY")
+  expect(document.querySelector('[role="alert"]')).toBeNull()
+  await unmount(component)
+})
+
 it("rechecks a ready target and clears load history and cooldown on reset", async () => {
   vi.useFakeTimers()
   const { component, loaderState } = renderLoader({ loopMaxCalls: 2 })
@@ -475,6 +516,8 @@ it.each(["resolve", "reject"] as const)(
     flushSync()
     Observer.current.intersect()
     expect(triggerLoad).toHaveBeenCalledTimes(2)
+    expect(triggerLoad.mock.calls[0][1].aborted).toBe(true)
+    expect(triggerLoad.mock.calls[1][1].aborted).toBe(false)
     old[settle]()
     await tick()
     expect(loaderState.status).toBe("LOADING")

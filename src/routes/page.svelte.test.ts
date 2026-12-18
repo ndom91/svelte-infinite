@@ -26,7 +26,10 @@ it("retries at the SSR offset and completes after the final item", async () => {
     document.querySelector("button")!.click()
     await vi.waitFor(() => expect(document.body.textContent).toContain("No more data"))
     expect(document.body.textContent).toContain("Second")
-    expect(fetchPage.mock.calls).toEqual([["/api/data?skip=1"], ["/api/data?skip=1"]])
+    expect(fetchPage.mock.calls).toEqual([
+      ["/api/data?skip=1", { signal: expect.any(AbortSignal) }],
+      ["/api/data?skip=1", { signal: expect.any(AbortSignal) }]
+    ])
   } finally {
     await unmount(component)
     vi.unstubAllGlobals()

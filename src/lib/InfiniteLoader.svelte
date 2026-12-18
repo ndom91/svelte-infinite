@@ -9,8 +9,8 @@
     direction?: "top" | "bottom"
     /** Changing this value resets the controller and rechecks the target. */
     resetKey?: unknown
-    /** Receives the controller for this list. Resolving marks a page loaded by default. */
-    triggerLoad: (state: LoaderState) => Promise<void>
+    /** Receives the controller and a signal aborted on reset, replacement or unmount. */
+    triggerLoad: (state: LoaderState, signal: AbortSignal) => Promise<void>
     loopTimeout?: number
     loopDetectionTimeout?: number
     loopMaxCalls?: number
@@ -54,6 +54,7 @@
   let request = $state.raw<{
     state: LoaderState
     version: number
+    controller: AbortController
     position?: ReturnType<typeof trackPosition>
   }>()
   const pending = $derived(
@@ -82,15 +83,23 @@
     const version = state.resetVersion
     coolingOff = false
     loadTimes = []
-    return () => {
-      clearTimeout(coolingOffTimer)
-      // A retry can already belong to the next version before this cleanup runs.
-      if (request?.state === state && request.version === version) {
-        request.position?.stop()
-        request = undefined
-      }
-    }
+    // A retry can already belong to this version when the effect runs.
+    untrack(() => {
+      if (request && (request.state !== state || request.version !== version)) cancelRequest()
+    })
+    return () => clearTimeout(coolingOffTimer)
   })
+
+  function cancelRequest() {
+    if (!request) return
+    const { state, version, position, controller } = request
+    request = undefined
+    position?.stop()
+    if (state.resetVersion === version && state.status === STATUS.LOADING) {
+      state.status = STATUS.READY
+    }
+    controller.abort()
+  }
 
   function trackLoad() {
     if (destroyed || loaderState.status !== STATUS.READY) return
@@ -174,24 +183,24 @@
     }
 
     const version = state.resetVersion
-    request?.position?.stop()
+    cancelRequest()
     const position = direction === "top" ? trackPosition() : undefined
-    const current = { state, version, position }
+    const controller = new AbortController()
+    const current = { state, version, position, controller }
     request = current
     const isCurrent = () => !destroyed && request === current && pending
     state.status = STATUS.LOADING
     try {
-      await triggerLoad(state)
-      if (state.resetVersion !== version) return
-      if (state.status === STATUS.LOADING) state.loaded()
+      await triggerLoad(state, controller.signal)
       if (!isCurrent()) return
+      if (state.status === STATUS.LOADING) state.loaded()
       trackLoad()
       if (position && !showError) {
         await tick()
         if (isCurrent()) position.restore()
       }
     } catch (error) {
-      if (state.resetVersion !== version) return
+      if (!isCurrent()) return
       console.error(error)
       state.error()
     } finally {
@@ -204,6 +213,7 @@
 
   onDestroy(() => {
     destroyed = true
+    cancelRequest()
   })
 
   function observeIntersection(node: HTMLElement) {

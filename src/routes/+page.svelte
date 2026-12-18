@@ -12,16 +12,16 @@
     return state
   })
 
-  async function loadMore() {
-    const state = loaderState
-    const response = await fetch(`${resolve("/api/data")}?skip=${allItems.length}`)
+  async function loadMore(state: LoaderState, signal: AbortSignal) {
+    const response = await fetch(`${resolve("/api/data")}?skip=${allItems.length}`, { signal })
+    if (signal.aborted) return
     if (!response.ok) {
       state.error()
       return
     }
 
     const { items, totalCount }: PageData = await response.json()
-    if (state !== loaderState) return
+    if (signal.aborted) return
     allItems = [...allItems, ...items]
     if (!items.length || allItems.length >= totalCount) state.complete()
     else state.loaded()

@@ -42,11 +42,13 @@ Each loader creates its own controller and passes it to `triggerLoad`. In this e
   type User = { id: number; name: string }
   const users = $state<User[]>([])
 
-  async function loadMore(loaderState: LoaderState) {
-    const response = await fetch(`/api/users?skip=${users.length}`)
+  async function loadMore(loaderState: LoaderState, signal: AbortSignal) {
+    const response = await fetch(`/api/users?skip=${users.length}`, { signal })
+    if (signal.aborted) return
     if (!response.ok) return loaderState.error()
 
     const page: User[] = await response.json()
+    if (signal.aborted) return
     if (!page.length) return loaderState.complete()
 
     users.push(...page)
@@ -80,13 +82,13 @@ The [demo](https://github.com/ndom91/svelte-infinite/tree/main/src/routes) rende
     return state
   })
 
-  async function loadMore() {
-    const state = loaderState
-    const response = await fetch(`${resolve("/api/data")}?skip=${allItems.length}`)
+  async function loadMore(state: LoaderState, signal: AbortSignal) {
+    const response = await fetch(`${resolve("/api/data")}?skip=${allItems.length}`, { signal })
+    if (signal.aborted) return
     if (!response.ok) return state.error()
 
     const { items, totalCount }: PageData = await response.json()
-    if (state !== loaderState) return
+    if (signal.aborted) return
     allItems = [...allItems, ...items]
     if (!items.length || allItems.length >= totalCount) state.complete()
     else state.loaded()
@@ -189,7 +191,7 @@ Omit `children` to render just the target and its status UI. Named snippets such
 
 Pass a query, filter or tab ID as `resetKey`. Changing the key resets the controller and rechecks the target. The initial key leaves server-rendered state intact. Clear your own items and pagination when changing filters.
 
-Resetting doesn't cancel the request. The loader ignores an old promise's return or rejection. Check `resetVersion` before writing results or calling controller methods so a slow response can't overwrite a newer search.
+Each request gets a fresh `AbortSignal`. The loader aborts it on reset, controller replacement or unmount and ignores the canceled request’s result or rejection. Pass the signal to `fetch`. If your callback also does work that cannot be canceled, check `signal.aborted` before writing results or calling controller methods. The controller's `resetVersion` also changes synchronously on a manual reset.
 
 ```svelte
 <script lang="ts">
@@ -199,17 +201,16 @@ Resetting doesn't cancel the request. The loader ignores an old promise's return
   let query = $state("")
   let results = $state<{ id: number; title: string }[]>([])
 
-  async function loadMore() {
-    const version = loaderState.resetVersion
+  async function loadMore(state: LoaderState, signal: AbortSignal) {
     const params = new URLSearchParams({ query, skip: String(results.length) })
-    const response = await fetch(`/api/search?${params}`)
+    const response = await fetch(`/api/search?${params}`, { signal })
     if (!response.ok) throw new Error("Search failed")
 
     const page: typeof results = await response.json()
-    if (version !== loaderState.resetVersion) return
-    if (!page.length) return loaderState.complete()
+    if (signal.aborted) return
+    if (!page.length) return state.complete()
     results.push(...page)
-    loaderState.loaded()
+    state.loaded()
   }
 </script>
 
@@ -250,8 +251,8 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
   - Each loader creates a private controller by default. Pass your own `new LoaderState()` to control a list from outside the callback. Use one controller per list.
 - `initiallyLoaded: boolean = false` - optional
   - Seeds the private controller once. For an explicit controller use `new LoaderState({ initiallyLoaded: true })`. A reset always starts a fresh list.
-- `triggerLoad: (state: LoaderState) => Promise<void>` - **required**
-  - Receives the active controller. Resolving the promise marks the page loaded unless you call `complete()` or `error()`. Existing callbacks that take no arguments still work.
+- `triggerLoad: (state: LoaderState, signal: AbortSignal) => Promise<void>` - **required**
+  - Receives the active controller and cancellation signal. Resolving the promise marks the page loaded unless you call `complete()` or `error()`. Existing callbacks that take no arguments still work.
 - `direction: "top" | "bottom" = "bottom"` - optional
   - Places the target before or after the items. Top loading defaults to a `rootMargin` of `"200px 0px 0px 0px"`. An explicit `rootMargin` takes precedence in either direction.
 - `resetKey: unknown` - optional
