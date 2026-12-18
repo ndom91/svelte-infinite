@@ -1,5 +1,4 @@
 import { render } from "svelte/server"
-import { InfiniteLoader } from "svelte-infinite"
-import { props } from "./props.ts"
+import App from "./App.svelte"
 
-export const { body } = render(InfiniteLoader, { props })
+export const { body } = render(App)

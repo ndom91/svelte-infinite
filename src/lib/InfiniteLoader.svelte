@@ -98,7 +98,8 @@
     loopProtection,
     intersectionOptions = {},
     initiallyLoaded = false,
-    loaderState = new LoaderState({ initiallyLoaded }),
+    // A reactive row count seeds the private controller only once.
+    loaderState = new LoaderState({ initiallyLoaded: untrack(() => initiallyLoaded) }),
     messages = {},
     children,
     loading: loadingSnippet,
