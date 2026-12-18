@@ -141,6 +141,10 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
   - The time in milliseconds in which the `loopMaxCalls` count must be hit in order to trigger a cool down period.
 - `loopMaxCalls: number = 5` - optional
   - The number of successful loads within the rolling `loopDetectionTimeout` window that triggers a pause. The loader checks the target again after `loopTimeout`.
+- `unstyled: boolean = false` - optional
+  - Disables the built-in styles for this loader while keeping its class names, snippets, and scroll behavior. You can style the target with `.infinite-intersection-target` in your own CSS.
+- `class: string` - optional
+  - Adds classes to the outer `.infinite-loader-wrapper` in either mode, for example `<InfiniteLoader {loaderState} triggerLoad={loadMore} class="feed" unstyled>…</InfiniteLoader>`.
 
 ### `InfiniteLoader` Snippets
 

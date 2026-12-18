@@ -3,6 +3,7 @@
   import { STATUS, type LoaderState } from "./loaderState.svelte.js"
 
   type InfiniteLoaderProps = {
+    class?: string
     triggerLoad: () => Promise<void>
     loopTimeout?: number
     loopDetectionTimeout?: number
@@ -15,9 +16,11 @@
     noData?: Snippet
     coolingOff?: Snippet
     error?: Snippet<[() => Promise<void>]>
+    unstyled?: boolean
   }
 
   const {
+    class: className,
     triggerLoad,
     loopTimeout = 3000,
     loopDetectionTimeout = 2000,
@@ -29,7 +32,8 @@
     noResults: noResultsSnippet,
     noData: noDataSnippet,
     coolingOff: coolingOffSnippet,
-    error: errorSnippet
+    error: errorSnippet,
+    unstyled = false
   }: InfiniteLoaderProps = $props()
 
   let pending = $state(false)
@@ -110,7 +114,7 @@
   }
 </script>
 
-<div class="infinite-loader-wrapper">
+<div class={["infinite-loader-wrapper", className, { "infinite-loader--unstyled": unstyled }]}>
   {@render children()}
 
   <div
@@ -164,53 +168,10 @@
 </div>
 
 <style>
-  .infinite-loader-wrapper {
+  .infinite-loader-wrapper:where(:not(.infinite-loader--unstyled)) {
     width: 100%;
 
-    .infinite-loading {
-      font-size: 1.5rem;
-    }
-
-    .infinite-no-results {
-      font-size: 1.5rem;
-    }
-
-    .infinite-no-data {
-      font-size: 1.5rem;
-    }
-
-    .infinite-cooling-off {
-      font-size: 1.25rem;
-    }
-
-    .infinite-error {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      font-size: 1.5rem;
-      margin-block: 1rem;
-
-      .infinite-error__label {
-        color: crimson;
-      }
-
-      .infinite-error__btn {
-        color: white;
-        background-color: #333;
-        padding-inline: 1.5rem;
-        padding-block: 0.75rem;
-        border-radius: 0.25rem;
-        border: none;
-        transition: background-color 0.3s;
-        line-height: normal;
-      }
-      .infinite-error__btn:hover {
-        cursor: pointer;
-        background-color: #222;
-      }
-    }
-
-    .infinite-intersection-target {
+    > .infinite-intersection-target {
       width: 100%;
       min-height: 1px;
       display: flex;
@@ -218,6 +179,41 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
+
+      > :where(.infinite-loading, .infinite-no-results, .infinite-no-data) {
+        font-size: 1.5rem;
+      }
+
+      > :where(.infinite-cooling-off) {
+        font-size: 1.25rem;
+      }
+
+      > :where(.infinite-error) {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        font-size: 1.5rem;
+        margin-block: 1rem;
+
+        > .infinite-error__label {
+          color: crimson;
+        }
+
+        > .infinite-error__btn {
+          color: white;
+          background-color: #333;
+          padding-inline: 1.5rem;
+          padding-block: 0.75rem;
+          border-radius: 0.25rem;
+          border: none;
+          transition: background-color 0.3s;
+          line-height: normal;
+        }
+        > .infinite-error__btn:hover {
+          cursor: pointer;
+          background-color: #222;
+        }
+      }
     }
   }
 </style>

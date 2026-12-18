@@ -29,6 +29,29 @@ function renderLoader(props: Partial<ComponentProps<typeof InfiniteLoader>> = {}
   return { loaderState, triggerLoad, component }
 }
 
+it("keeps the built-in styles enabled by default with a custom wrapper class", async () => {
+  const { component } = renderLoader({ class: "feed" })
+  const wrapper = document.querySelector(".infinite-loader-wrapper.feed")!
+  expect(wrapper.classList.contains("infinite-loader--unstyled")).toBe(false)
+  await unmount(component)
+})
+
+it("keeps the target and loading behavior in unstyled mode", async () => {
+  const { component, triggerLoad } = renderLoader({ unstyled: true, class: "feed compact" })
+  const wrapper = document.querySelector(
+    ".infinite-loader-wrapper.infinite-loader--unstyled.feed.compact"
+  )!
+  const target = wrapper.querySelector(".infinite-intersection-target")!
+  expect(Observer.current.observe).toHaveBeenCalledWith(target)
+  Observer.current.intersect()
+  flushSync()
+  expect(triggerLoad).toHaveBeenCalledOnce()
+  expect(target.getAttribute("aria-busy")).toBe("true")
+  await tick()
+  expect(target.getAttribute("aria-busy")).toBe("false")
+  await unmount(component)
+})
+
 it("waits for the pending load and rechecks the target even when it stayed visible", async () => {
   const { triggerLoad, component } = renderLoader()
   const observer = Observer.current
