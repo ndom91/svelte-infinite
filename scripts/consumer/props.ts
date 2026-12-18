@@ -18,4 +18,6 @@ export const props: InfiniteLoaderProps = {
 export function checkController(state: LoaderState) {
   // @ts-expect-error Only the loader can enter LOADING.
   state.status = "LOADING"
+  // @ts-expect-error Result history is read-only.
+  state.isFirstLoad = false
 }

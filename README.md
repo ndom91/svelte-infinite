@@ -381,7 +381,7 @@ For controls outside the loader, use `canLoad` and `canRetry`. Both are reactive
 </InfiniteLoader>
 ```
 
-`hasResults` is the inverse of `isFirstLoad`. It tracks successful or preloaded pages even after an error or completion. It does not inspect your array. Calling `reset()` immediately aborts the pending request’s signal and increments the read-only `resetVersion`.
+`hasResults` is the inverse of the read-only `isFirstLoad` property. It tracks successful or preloaded pages even after an error or completion. It does not inspect your array. Calling `reset()` immediately aborts the pending request’s signal and increments the read-only `resetVersion`.
 
 ### Messages
 

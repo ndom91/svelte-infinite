@@ -30,6 +30,11 @@ describe("LoaderState", () => {
     }
   )
 
+  it("prevents direct writes to first-load history", () => {
+    expect(Reflect.set(state, "isFirstLoad", false)).toBe(false)
+    expect(state.hasResults).toBe(false)
+  })
+
   it("tracks result history independently of the current status", () => {
     expect(new LoaderState({ initiallyLoaded: true }).hasResults).toBe(true)
     state.complete()
@@ -106,7 +111,7 @@ describe("LoaderState", () => {
 
   describe("reset()", () => {
     it("sets isFirstLoad to true", () => {
-      state.isFirstLoad = false
+      state.loaded()
       state.reset()
 
       expect(state.isFirstLoad).toBe(true)

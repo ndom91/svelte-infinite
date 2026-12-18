@@ -63,8 +63,7 @@ let setRequestStatus: (state: LoaderState, status: "READY" | "LOADING") => void
 /** Reactive state for a single list. Create a separate instance for each loader. */
 export class LoaderState {
   #resetVersion = $state(0)
-  /** True until the first successful page, unless initialized with preloaded rows. */
-  isFirstLoad = $state(true)
+  #isFirstLoad = $state(true)
   #status = $state<keyof typeof STATUS>(STATUS.READY)
   #cause = $state.raw<unknown>()
 
@@ -140,6 +139,11 @@ export class LoaderState {
     return this.status === STATUS.ERROR
   }
 
+  /** True until the first successful page, unless initialized with preloaded rows. */
+  get isFirstLoad() {
+    return this.#isFirstLoad
+  }
+
   /** True after a successful page or when seeded with preloaded rows. */
   get hasResults() {
     return !this.isFirstLoad
@@ -152,7 +156,7 @@ export class LoaderState {
 
   /** Set initiallyLoaded to true for preloaded rows. It defaults to false and resets clear it. */
   constructor({ initiallyLoaded = false } = {}) {
-    this.isFirstLoad = !initiallyLoaded
+    this.#isFirstLoad = !initiallyLoaded
   }
 
   /** Capture before fetching and compare before writing results to discard stale responses. */
@@ -165,7 +169,7 @@ export class LoaderState {
     (): void
     (options: { complete: boolean }): void
   } = (options?: { complete: boolean }) => {
-    this.isFirstLoad = false
+    this.#isFirstLoad = false
     this.#setStatus(options?.complete === true ? STATUS.COMPLETE : STATUS.READY)
   }
 
@@ -177,7 +181,7 @@ export class LoaderState {
   /** Abort pending work and start a fresh list. Clear your own items and cursor separately. */
   reset = () => {
     this.#resetVersion = untrack(() => this.#resetVersion) + 1
-    this.isFirstLoad = true
+    this.#isFirstLoad = true
     this.#setStatus(STATUS.READY)
     const cancel = requests.get(this)?.cancel
     if (cancel) untrack(cancel)
