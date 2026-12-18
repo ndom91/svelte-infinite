@@ -5,7 +5,7 @@ Keep the published library small, free of runtime dependencies and usable withou
 
 ## Project map
 
-- [src/lib/index.ts](src/lib/index.ts) exports the public API, `InfiniteLoader` and `LoaderState`.
+- [src/lib/index.ts](src/lib/index.ts) exports `InfiniteLoader`, `LoaderState` and the public types `InfiniteLoaderProps`, `LoadHandler`, `LoadDirection` and `LoadStatus`.
 - [InfiniteLoader.svelte](src/lib/InfiniteLoader.svelte) owns observation, load eligibility and status snippets.
 - [loopGuard.svelte.ts](src/lib/loopGuard.svelte.ts) tracks automatic loads and owns the cooldown timer.
 - [loaderState.svelte.ts](src/lib/loaderState.svelte.ts) owns reactive status, first-load state, reset versions and request lifetime.

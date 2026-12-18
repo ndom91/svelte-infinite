@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack, type Snippet } from "svelte"
-  import { STATUS, LoaderState, createRequests } from "./loaderState.svelte.js"
+  import { STATUS, LoaderState, createRequests, type LoadHandler } from "./loaderState.svelte.js"
   import { createLoopGuard } from "./loopGuard.svelte.js"
   import { directions, findScrollContainer, trackPosition } from "./scroll.js"
 
@@ -17,7 +17,7 @@
     /** Changing this value resets a reused controller. A new controller keeps its own state. */
     resetKey?: unknown
     /** Receives the controller and a signal aborted on reset, replacement or unmount. */
-    triggerLoad: (state: LoaderState, signal: AbortSignal) => Promise<void>
+    triggerLoad: LoadHandler
     loopTimeout?: number
     loopDetectionTimeout?: number
     loopMaxCalls?: number

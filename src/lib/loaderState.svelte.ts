@@ -10,6 +10,8 @@ export const STATUS = {
   ERROR: "ERROR"
 } as const
 
+export type LoadHandler = (state: LoaderState, signal: AbortSignal) => Promise<void>
+
 export class LoaderState {
   #resetVersion = $state(0)
   isFirstLoad = $state(true)
@@ -68,7 +70,7 @@ export function createRequests(getState: () => LoaderState) {
   })
 
   async function run(
-    load: (state: LoaderState, signal: AbortSignal) => Promise<void>,
+    load: LoadHandler,
     afterLoad: (isCurrent: () => boolean) => void | Promise<void>,
     cleanup?: () => void
   ) {

@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, vi } from "vitest"
-import { createRawSnippet, flushSync, mount, unmount, type ComponentProps } from "svelte"
+import { createRawSnippet, flushSync, mount, unmount } from "svelte"
 import { SvelteSet } from "svelte/reactivity"
-import { InfiniteLoader, LoaderState } from "../lib/index.js"
+import {
+  InfiniteLoader,
+  LoaderState,
+  type InfiniteLoaderProps,
+  type LoadHandler
+} from "../lib/index.js"
 import { Observer } from "./observer"
 
-type Props = ComponentProps<typeof InfiniteLoader>
 const mounted = new SvelteSet<ReturnType<typeof mount>>()
 
 beforeEach(() => {
@@ -21,11 +25,11 @@ afterEach(async () => {
 })
 
 export function renderLoader(
-  overrides: Partial<Omit<Props, "triggerLoad">> = {},
+  overrides: Partial<Omit<InfiniteLoaderProps, "triggerLoad">> = {},
   target: HTMLElement = document.body
 ) {
-  const triggerLoad = vi.fn<Props["triggerLoad"]>(async () => {})
-  const props = $state<Props>(
+  const triggerLoad = vi.fn<LoadHandler>(async () => {})
+  const props = $state<InfiniteLoaderProps>(
     Object.defineProperties(
       {
         loaderState: new LoaderState(),

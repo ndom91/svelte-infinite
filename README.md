@@ -260,6 +260,18 @@ try {
 }
 ```
 
+### TypeScript
+
+Import `LoadHandler` to infer the controller and signal in a callback. For wrappers and shared settings, use `InfiniteLoaderProps`, `LoadDirection` and `LoadStatus` from the package root.
+
+```ts
+import type { InfiniteLoaderProps, LoadDirection, LoadStatus } from "svelte-infinite"
+
+const direction: LoadDirection = "top"
+const options = { direction, loopMaxCalls: 3 } satisfies Partial<InfiniteLoaderProps>
+const labels: Partial<Record<LoadStatus, string>> = { LOADING: "Fetching messages" }
+```
+
 ### Props
 
 | Prop                  | Default                    | Behavior                                                                                                                                        |

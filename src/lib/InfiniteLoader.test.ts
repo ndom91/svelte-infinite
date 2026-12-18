@@ -1,6 +1,13 @@
 import { render } from "svelte/server"
-import { expect, it, vi } from "vitest"
-import { InfiniteLoader, LoaderState } from "./index.js"
+import { expect, expectTypeOf, it, vi } from "vitest"
+import {
+  InfiniteLoader,
+  LoaderState,
+  type InfiniteLoaderProps,
+  type LoadDirection,
+  type LoadStatus,
+  type LoadHandler
+} from "./index.js"
 
 it.each([true, false])(
   "renders completed lists on the server (preloaded %s)",
@@ -13,3 +20,12 @@ it.each([true, false])(
     expect(triggerLoad).not.toHaveBeenCalled()
   }
 )
+
+it("exports the component and controller types from the package entry point", () => {
+  expectTypeOf<InfiniteLoaderProps["triggerLoad"]>().toEqualTypeOf<LoadHandler>()
+  expectTypeOf<LoadHandler>().toEqualTypeOf<
+    (state: LoaderState, signal: AbortSignal) => Promise<void>
+  >()
+  expectTypeOf<LoadDirection>().toEqualTypeOf<"top" | "right" | "bottom" | "left">()
+  expectTypeOf<LoadStatus>().toEqualTypeOf<"READY" | "LOADING" | "COMPLETE" | "ERROR">()
+})

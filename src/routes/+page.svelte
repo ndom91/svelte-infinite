@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths"
-  import { InfiniteLoader, LoaderState } from "#lib"
+  import { InfiniteLoader, LoaderState, type LoadHandler } from "#lib"
   import type { PageProps, PageData } from "./$types"
   import UserCard from "./lib/UserCard.svelte"
 
@@ -12,7 +12,7 @@
     return state
   })
 
-  async function loadMore(state: LoaderState, signal: AbortSignal) {
+  const loadMore: LoadHandler = async (state, signal) => {
     const response = await fetch(`${resolve("/api/data")}?skip=${allItems.length}`, { signal })
     if (signal.aborted) return
     if (!response.ok) {
