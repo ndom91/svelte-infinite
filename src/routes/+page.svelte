@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { PageProps } from "./$types"
   import logo from "../assets/SvelteLogo.svg"
+  import { examples, type Example } from "./lib/demo"
   import DemoList from "./lib/DemoList.svelte"
 
   const { data }: PageProps = $props()
-  const examples = ["Feed", "Chat", "Cards", "Manual"] as const
-  let mode = $state<(typeof examples)[number]>("Feed")
+  let selected = $state.raw<Example>(examples[0])
 </script>
 
 <main>
@@ -27,15 +27,19 @@
   </header>
 
   <div class="examples" role="group" aria-label="Examples">
-    {#each examples as example (example)}
-      <button type="button" aria-pressed={mode === example} onclick={() => (mode = example)}>
-        {example}
+    {#each examples as example (example.name)}
+      <button
+        type="button"
+        aria-pressed={selected === example}
+        onclick={() => (selected = example)}
+      >
+        {example.name}
       </button>
     {/each}
   </div>
 
-  {#key mode}
-    <DemoList {mode} {data} />
+  {#key selected}
+    <DemoList example={selected} {data} />
   {/key}
 </main>
 

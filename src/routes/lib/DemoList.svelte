@@ -2,17 +2,12 @@
   import { resolve } from "$app/paths"
   import { InfiniteLoader, LoaderState, LoadResult, type LoadHandler } from "#lib"
   import type { PageData } from "../$types"
+  import { FAILURE_PERCENT, type Example } from "./demo"
   import UserCard from "./UserCard.svelte"
 
-  const hints = {
-    Feed: "Scroll to load more.",
-    Chat: "Scroll up for older messages.",
-    Cards: "Scroll right.",
-    Manual: "Scroll down and click Load more."
-  }
-  const { data, mode }: { data: PageData; mode: keyof typeof hints } = $props()
-  const chat = $derived(mode === "Chat")
-  const cards = $derived(mode === "Cards")
+  const { data, example }: { data: PageData; example: Example } = $props()
+  const chat = $derived(example.name === "Chat")
+  const cards = $derived(example.name === "Cards")
   let scroller: HTMLElement
 
   function startAtLatest(node: HTMLElement) {
@@ -47,7 +42,7 @@
 </script>
 
 <div class="summary">
-  <strong>{loaderState.isComplete ? "End of list." : hints[mode]}</strong>
+  <strong>{loaderState.isComplete ? "End of list." : example.hint}</strong>
   {#if cards}
     <div class="arrows">
       {#each [-1, 1] as step (step)}
@@ -71,7 +66,7 @@
       {/each}
     </div>
   {/if}
-  <p>Each request has a 5% chance of failure.</p>
+  <p>Each request has a {FAILURE_PERCENT}% chance of failure.</p>
   <span>{allItems.length} / {data.totalCount} loaded</span>
 </div>
 
@@ -87,7 +82,7 @@
     {loaderState}
     triggerLoad={loadMore}
     direction={chat ? "top" : cards ? "right" : "bottom"}
-    manual={mode === "Manual"}
+    manual={example.name === "Manual"}
     messages={{ error: "Could not load the next page.", retry: "Try again" }}
     loopProtection={{ windowMs: 7500 }}
     distance={500}

@@ -1,4 +1,5 @@
 import type { RequestHandler } from "./$types"
+import { FAILURE_PERCENT } from "../../lib/demo"
 import { getPage, LOAD_LIMIT, TOTAL_COUNT } from "../../lib/data.server"
 
 export const GET: RequestHandler = async ({ url }) => {
@@ -17,7 +18,7 @@ export const GET: RequestHandler = async ({ url }) => {
 
   // Simulate latency and intermittent errors so the demo exercises the retry UI.
   await new Promise((resolve) => setTimeout(resolve, 1000))
-  if (Math.random() < 0.05) return new Response(null, { status: 500 })
+  if (Math.random() < FAILURE_PERCENT / 100) return new Response(null, { status: 500 })
 
   return Response.json(getPage(skip, limit))
 }
