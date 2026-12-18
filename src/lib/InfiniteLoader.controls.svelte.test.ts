@@ -205,3 +205,23 @@ it("keeps failure details out of the default error message", async () => {
   expect(document.body.textContent).toContain("Retry")
   expect(document.body.textContent).not.toContain("private details")
 })
+
+it("keeps the manual button disabled when loaded() precedes settlement", async () => {
+  const page = Promise.withResolvers<void>()
+  const { triggerLoad, loaderState } = renderLoader({ manual: true })
+  triggerLoad.mockImplementationOnce((state) => {
+    state.loaded()
+    return page.promise
+  })
+  const button = document.querySelector("button")!
+  button.click()
+  flushSync()
+  expect(loaderState.isReady).toBe(true)
+  expect(loaderState.hasResults).toBe(true)
+  expect(button.disabled).toBe(true)
+  button.click()
+  expect(triggerLoad).toHaveBeenCalledOnce()
+  page.resolve()
+  await tick()
+  expect(button.disabled).toBe(false)
+})

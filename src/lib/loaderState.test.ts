@@ -13,6 +13,31 @@ describe("LoaderState", () => {
     expect(state.status).toBe(STATUS.READY)
   })
 
+  it.each(["READY", "LOADING", "COMPLETE", "ERROR"] as const)(
+    "reflects %s in the status getters",
+    (status) => {
+      state.status = status
+      expect(state.isReady).toBe(status === "READY")
+      expect(state.isLoading).toBe(status === "LOADING")
+      expect(state.isComplete).toBe(status === "COMPLETE")
+      expect(state.isError).toBe(status === "ERROR")
+    }
+  )
+
+  it("tracks result history independently of the current status", () => {
+    expect(new LoaderState({ initiallyLoaded: true }).hasResults).toBe(true)
+    state.complete()
+    expect(state.hasResults).toBe(false)
+    state.reset()
+    state.loaded()
+    state.error()
+    expect(state.hasResults).toBe(true)
+    state.complete()
+    expect(state.hasResults).toBe(true)
+    state.reset()
+    expect(state.hasResults).toBe(false)
+  })
+
   describe("loaded()", () => {
     it("sets isFirstLoad to false on first call", () => {
       state.loaded()

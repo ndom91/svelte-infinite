@@ -26,6 +26,28 @@ export class LoaderState {
     if (value !== STATUS.ERROR) this.#cause = undefined
   }
 
+  /** Reports READY even if a callback called loaded() before settling. */
+  get isReady() {
+    return this.status === STATUS.READY
+  }
+
+  get isLoading() {
+    return this.status === STATUS.LOADING
+  }
+
+  get isComplete() {
+    return this.status === STATUS.COMPLETE
+  }
+
+  get isError() {
+    return this.status === STATUS.ERROR
+  }
+
+  /** True after a successful page or when seeded with preloaded rows. */
+  get hasResults() {
+    return !this.isFirstLoad
+  }
+
   /** The current failure, cleared when the loader leaves the error state. */
   get cause() {
     return this.#cause
@@ -108,7 +130,7 @@ export function createRequests(getState: () => LoaderState) {
 
     function cancel() {
       finish()
-      if (state.resetVersion === version && state.status === STATUS.LOADING) {
+      if (state.resetVersion === version && state.isLoading) {
         state.status = STATUS.READY
       }
       controller.abort()
@@ -118,7 +140,7 @@ export function createRequests(getState: () => LoaderState) {
     try {
       await load(state, controller.signal)
       if (!isCurrent()) return
-      if (state.status === STATUS.LOADING) state.loaded()
+      if (state.isLoading) state.loaded()
       const restoration = afterLoad(isCurrent)
       if (restoration) await restoration
     } catch (error) {

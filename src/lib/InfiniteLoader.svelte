@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack, type Snippet } from "svelte"
-  import { STATUS, LoaderState, createRequests, type LoadHandler } from "./loaderState.svelte.js"
+  import { LoaderState, createRequests, type LoadHandler } from "./loaderState.svelte.js"
   import { createLoopGuard } from "./loopGuard.svelte.js"
   import { directions, findScrollContainer, loadingMargin, trackPosition } from "./scroll.js"
 
@@ -73,9 +73,6 @@
   })
   $effect.pre(() => loop?.dispose)
 
-  const showLoading = $derived(loaderState.status === STATUS.LOADING)
-  const showError = $derived(loaderState.status === STATUS.ERROR)
-  const complete = $derived(loaderState.status === STATUS.COMPLETE)
   const { horizontal, prepend } = $derived(directions[direction])
 
   let previousKey = untrack(() => resetKey)
@@ -95,11 +92,11 @@
 
   function canLoad() {
     if (disabled || requests.busy) return false
-    return showError || (loaderState.status === STATUS.READY && !loop?.coolingOff)
+    return loaderState.isError || (loaderState.isReady && !loop?.coolingOff)
   }
 
   function canObserve() {
-    return !manual && !showError && canLoad()
+    return !manual && !loaderState.isError && canLoad()
   }
 
   async function attemptLoad() {
@@ -113,10 +110,10 @@
     await requests.run(
       triggerLoad,
       (isCurrent) => {
-        if (guard && guard === loop && loaderState.status === STATUS.READY) {
+        if (guard && guard === loop && loaderState.isReady) {
           guard.record(loopMaxCalls, loopDetectionTimeout, loopTimeout)
         }
-        if (!position || showError) return
+        if (!position || loaderState.isError) return
         return tick().then(() => {
           if (
             isCurrent() &&
@@ -186,11 +183,11 @@
       { "infinite-loader--unstyled": unstyled, "infinite-loader--horizontal": horizontal }
     ]}
     tabindex="-1"
-    aria-busy={showLoading}
+    aria-busy={loaderState.isLoading}
     aria-live="polite"
     {@attach observeIntersection}
   >
-    {#if showLoading}
+    {#if loaderState.isLoading}
       {#if loadingSnippet}
         {@render loadingSnippet()}
       {:else}
@@ -201,25 +198,25 @@
           Loading...
         </div>
       {/if}
-    {:else if complete && loaderState.isFirstLoad}
+    {:else if loaderState.isComplete && !loaderState.hasResults}
       {#if noResultsSnippet}
         {@render noResultsSnippet()}
       {:else}
         <div class="infinite-no-results">No results</div>
       {/if}
-    {:else if complete}
+    {:else if loaderState.isComplete}
       {#if noDataSnippet}
         {@render noDataSnippet()}
       {:else}
         <div class="infinite-no-data">No more data</div>
       {/if}
-    {:else if loop?.coolingOff && !showError}
+    {:else if loop?.coolingOff && !loaderState.isError}
       {#if coolingOffSnippet}
         {@render coolingOffSnippet()}
       {:else}
         <div class="infinite-cooling-off">Potential loop detected, please wait.</div>
       {/if}
-    {:else if showError}
+    {:else if loaderState.isError}
       {#if errorSnippet}
         {@render errorSnippet(attemptLoad, !canLoad(), loaderState.cause)}
       {:else}

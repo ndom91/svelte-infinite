@@ -322,7 +322,9 @@ Create one controller per list with `new LoaderState()`. For preloaded rows, use
 | `error(cause?)` | Enter `ERROR` and offer a retry. The optional cause can be any value.                                            |
 | `reset()`       | Cancel pending work, clear the cooldown and load history, and start a fresh list.                                |
 
-Read `status` for `READY`, `LOADING`, `COMPLETE` or `ERROR`. Use `isFirstLoad` to distinguish the first request from later pages. Calling `reset()` immediately aborts the pending request’s signal and increments the read-only `resetVersion`.
+Read `status` directly or use the reactive getters `isReady`, `isLoading`, `isComplete` and `isError`. They reflect the matching status. A callback can call `loaded()` before it settles, so use the snippet’s `disabled` argument to decide whether a button is available.
+
+`hasResults` is the inverse of `isFirstLoad`. It tracks successful or preloaded pages even after an error or completion. It does not inspect your array. Calling `reset()` immediately aborts the pending request’s signal and increments the read-only `resetVersion`.
 
 ### Snippets and styling
 
