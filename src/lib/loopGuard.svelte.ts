@@ -1,10 +1,10 @@
-/** Settings for automatic loop detection and cooldowns. */
+/** Invalid or omitted limits fall back to their individual defaults. */
 export type LoopProtectionOptions = {
-  /** Successful loads that trigger a pause. Defaults to 5. */
+  /** Successful loads that trigger a pause. Positive safe integer, defaults to 5. */
   maxCalls?: number
-  /** Rolling window in milliseconds. Defaults to 2000. */
+  /** Rolling window in milliseconds. Positive and finite, defaults to 2000. */
   windowMs?: number
-  /** Pause in milliseconds before rechecking the target. Defaults to 3000. */
+  /** Pause in milliseconds, from 1 to 2147483647. Defaults to 3000. */
   cooldownMs?: number
 }
 
@@ -18,18 +18,25 @@ export function createLoopGuard() {
     get coolingOff() {
       return coolingOff
     },
-    record({ maxCalls = 5, windowMs = 2000, cooldownMs = 3000 }: LoopProtectionOptions) {
+    record({ maxCalls, windowMs, cooldownMs }: LoopProtectionOptions) {
+      const limit = maxCalls && Number.isSafeInteger(maxCalls) && maxCalls > 0 ? maxCalls : 5
+      const duration = windowMs && Number.isFinite(windowMs) && windowMs > 0 ? windowMs : 2000
       const now = performance.now()
-      times = times.filter((time) => now - time < windowMs)
+      times = times.filter((time) => now - time < duration)
       times.push(now)
-      if (times.length < maxCalls) return
+      if (times.length < limit) return
 
       times = []
       coolingOff = true
       clearTimeout(timer)
+      // Browsers convert setTimeout delays to signed 32-bit integers.
+      const delay =
+        typeof cooldownMs === "number" && cooldownMs >= 1 && cooldownMs <= 2_147_483_647
+          ? cooldownMs
+          : 3000
       timer = setTimeout(() => {
         coolingOff = false
-      }, cooldownMs)
+      }, delay)
     },
     dispose() {
       clearTimeout(timer)

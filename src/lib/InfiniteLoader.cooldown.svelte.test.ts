@@ -146,3 +146,45 @@ it("disables loop protection without disabling automatic loads and starts fresh 
   await loaderState.load()
   expect(loaderState.isCoolingOff).toBe(true)
 })
+
+it.each([0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])(
+  "uses five calls for invalid maxCalls %s and keeps the configured cooldown",
+  async (maxCalls) => {
+    vi.useFakeTimers()
+    const { loaderState } = renderLoader({ loopProtection: { maxCalls, cooldownMs: 40 } })
+    for (let i = 0; i < 4; i++) await loaderState.load()
+    expect(loaderState.isCoolingOff).toBe(false)
+    await loaderState.load()
+    expect(loaderState.isCoolingOff).toBe(true)
+    vi.advanceTimersByTime(40)
+    expect(loaderState.isCoolingOff).toBe(false)
+  }
+)
+
+it.each([0, -1, NaN, Infinity])(
+  "uses a two-second window for invalid windowMs %s and keeps maxCalls",
+  async (windowMs) => {
+    vi.useFakeTimers()
+    const { loaderState } = renderLoader({ loopProtection: { maxCalls: 2, windowMs } })
+    await loaderState.load()
+    vi.advanceTimersByTime(2000)
+    await loaderState.load()
+    expect(loaderState.isCoolingOff).toBe(false)
+    vi.advanceTimersByTime(1999)
+    await loaderState.load()
+    expect(loaderState.isCoolingOff).toBe(true)
+  }
+)
+
+it.each([0, -1, 0.5, NaN, Infinity, 2 ** 31])(
+  "uses a three-second pause for invalid cooldownMs %s and keeps maxCalls",
+  async (cooldownMs) => {
+    vi.useFakeTimers()
+    const { loaderState } = renderLoader({ loopProtection: { maxCalls: 1, cooldownMs } })
+    await loaderState.load()
+    vi.advanceTimersByTime(2999)
+    expect(loaderState.isCoolingOff).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(loaderState.isCoolingOff).toBe(false)
+  }
+)

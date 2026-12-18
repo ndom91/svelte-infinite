@@ -344,7 +344,7 @@ Set any subset of the following options with `loopProtection={{ maxCalls: 3, win
 | `windowMs`   |  `2000` | Rolling time window in milliseconds        |
 | `cooldownMs` |  `3000` | Pause duration in milliseconds             |
 
-Changes apply to the next successful load and leave an active cooldown intact.
+Use a positive safe integer for `maxCalls`, a positive finite number for `windowMs` and a delay between 1 and 2,147,483,647 ms for `cooldownMs`. Each invalid or omitted field uses its own default. Changes apply to the next successful load and leave an active cooldown intact.
 
 `loopProtection={false}` clears the cooldown and history but keeps automatic loading active. Only disable protection if your handler reliably signals the end of the list. A visible target can otherwise trigger requests indefinitely. Manual mode always skips loop protection.
 
