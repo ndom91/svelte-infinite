@@ -1,3 +1,4 @@
+import type { ComponentProps } from "svelte"
 import { render } from "svelte/server"
 import { expect, expectTypeOf, it, vi } from "vitest"
 import {
@@ -25,6 +26,7 @@ it.each([true, false])(
 )
 
 it("exports the component and controller types from the package entry point", () => {
+  expectTypeOf<ComponentProps<typeof InfiniteLoader>>().toEqualTypeOf<InfiniteLoaderProps>()
   expectTypeOf<InfiniteLoaderProps["triggerLoad"]>().toEqualTypeOf<LoadHandler>()
   expectTypeOf<LoadHandler>().toEqualTypeOf<
     (state: LoaderState, signal: AbortSignal) => void | LoadResult | Promise<void | LoadResult>

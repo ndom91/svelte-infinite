@@ -1,12 +1,4 @@
-/** Invalid or omitted limits fall back to their individual defaults. */
-export type LoopProtectionOptions = {
-  /** Successful loads that trigger a pause. Positive safe integer, defaults to 5. */
-  maxCalls?: number
-  /** Rolling window in milliseconds. Positive and finite, defaults to 2000. */
-  windowMs?: number
-  /** Pause in milliseconds, from 1 to 2147483647. Defaults to 3000. */
-  cooldownMs?: number
-}
+import type { LoopProtectionOptions } from "./types.js"
 
 // Each automatic controller version gets its own rolling window and timer.
 export function createLoopGuard() {
