@@ -462,7 +462,11 @@ pnpm lint
 pnpm check
 pnpm test run
 pnpm build
+pnpm exec playwright install chromium --only-shell
+pnpm test:browser
 ```
+
+The browser tests start the built demo on port 4173 and use controlled responses for scrolling, anchoring, retries and cancellation. Install Chromium once, then rerun `pnpm build` and `pnpm test:browser` after edits. On Linux, add `--with-deps` to the browser install command if system dependencies are missing.
 
 [Report a bug](https://github.com/ndom91/svelte-infinite/issues/new) · [Browse issues](https://github.com/ndom91/svelte-infinite/issues) · [Migration guide for v0.5.0](https://github.com/ndom91/svelte-infinite/pull/12)
 

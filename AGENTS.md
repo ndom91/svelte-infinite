@@ -56,7 +56,11 @@ pnpm lint
 pnpm check
 pnpm test run
 pnpm build
+pnpm exec playwright install chromium --only-shell
+pnpm test:browser
 ```
+
+[Browser tests](e2e/demo.spec.ts) run in Chromium against the built demo. Rebuild before running them after edits. Use controlled responses for the demo’s intentionally unreliable endpoint. CI also installs Chromium’s OS dependencies with `--with-deps`.
 
 The build also packages the library and runs publint. For packaging changes,
 inspect `npm pack --dry-run --ignore-scripts` for missing exports or included tests.

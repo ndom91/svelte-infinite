@@ -31,6 +31,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "test": "vitest",
+    "test:browser": "playwright test",
     "lint": "prettier --check . && eslint .",
     "format": "prettier --write .",
     "prepare": "svelte-kit sync"
@@ -54,6 +55,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
     "@sveltejs/adapter-auto": "^10.0.0",
     "@sveltejs/kit": "^3.5.2",
     "@sveltejs/package": "^3.0.3",
