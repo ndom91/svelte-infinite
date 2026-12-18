@@ -1,60 +1,31 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { createRawSnippet, flushSync, mount, tick, unmount, type ComponentProps } from "svelte"
-import { fromStore, writable } from "svelte/store"
-import { InfiniteLoader, LoaderState } from "./index.js"
+import { expect, it, vi } from "vitest"
+import { createRawSnippet, flushSync, tick } from "svelte"
+import { LoaderState } from "./index.js"
 import { Observer } from "../test/observer"
-
-beforeEach(() => {
-  vi.stubGlobal("IntersectionObserver", Observer)
-})
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-  vi.useRealTimers()
-  vi.restoreAllMocks()
-})
-
-function renderLoader(
-  props: Partial<ComponentProps<typeof InfiniteLoader>> = {},
-  target: HTMLElement = document.body
-) {
-  const loaderState = new LoaderState()
-  const triggerLoad = vi.fn<ComponentProps<typeof InfiniteLoader>["triggerLoad"]>(async () => {})
-  const component = mount(InfiniteLoader, {
-    target,
-    props: {
-      loaderState,
-      triggerLoad,
-      children: createRawSnippet(() => ({ render: () => "<span>List</span>" })),
-      ...props
-    }
-  })
-  flushSync()
-  return { loaderState, triggerLoad, component }
-}
+import { renderLoader } from "../test/loader.svelte.js"
 
 it("keeps a private controller across pages and isolates it from other loaders", async () => {
   const first = renderLoader({ loaderState: undefined })
-  Observer.current.intersect()
+  const second = renderLoader({ loaderState: undefined })
+  const [a, b] = document.querySelectorAll(".infinite-intersection-target")
+  Observer.forTarget(a).intersect()
   await tick()
-  const state = first.triggerLoad.mock.calls[0][0]
+  const state = first.loaderState
   expect(state).toBeInstanceOf(LoaderState)
   expect(state.isFirstLoad).toBe(false)
   first.triggerLoad.mockImplementationOnce(async (controller) => controller.complete())
-  Observer.current.intersect()
+  Observer.forTarget(a).intersect()
   await tick()
   expect(first.triggerLoad.mock.calls[1][0]).toBe(state)
   expect(document.body.textContent).toContain("No more data")
-  const second = renderLoader({ loaderState: undefined })
-  Observer.current.intersect()
+  expect(second.triggerLoad).not.toHaveBeenCalled()
+  Observer.forTarget(b).intersect()
   await tick()
   expect(second.triggerLoad.mock.calls[0][0]).not.toBe(state)
-  await unmount(first.component)
-  await unmount(second.component)
 })
 
 it("counts preloaded rows for the initial query only", async () => {
-  const { component, triggerLoad } = renderLoader({ loaderState: undefined, initiallyLoaded: true })
+  const { triggerLoad } = renderLoader({ loaderState: undefined, initiallyLoaded: true })
   triggerLoad.mockImplementation(async (state) => state.complete())
   Observer.current.intersect()
   await tick()
@@ -64,15 +35,13 @@ it("counts preloaded rows for the initial query only", async () => {
   Observer.current.intersect()
   await tick()
   expect(document.body.textContent).toContain("No results")
-  await unmount(component)
 })
 
 it("passes the supplied controller to the callback", async () => {
-  const { component, loaderState, triggerLoad } = renderLoader()
+  const { loaderState, triggerLoad } = renderLoader()
   Observer.current.intersect()
   await tick()
   expect(triggerLoad.mock.calls[0][0]).toBe(loaderState)
-  await unmount(component)
 })
 
 it.each(["left", "right"] as const)(
@@ -84,7 +53,7 @@ it.each(["left", "right"] as const)(
     root.scrollTop = 90
     document.body.append(root)
     const width = vi.spyOn(root, "scrollWidth", "get").mockReturnValue(800)
-    const { component, triggerLoad } = renderLoader({ direction }, root)
+    const { triggerLoad } = renderLoader({ direction }, root)
     try {
       const observer = Observer.current
       const wrapper = root.querySelector(".infinite-loader-wrapper.infinite-loader--horizontal")!
@@ -102,7 +71,6 @@ it.each(["left", "right"] as const)(
       expect(root.scrollLeft).toBe(left ? 230 : 30)
       expect(root.scrollTop).toBe(90)
     } finally {
-      await unmount(component)
       root.remove()
     }
   }
@@ -112,7 +80,7 @@ it("preserves a visible card on left loads with concurrent appends", async () =>
   const root = document.createElement("div")
   vi.spyOn(root, "clientWidth", "get").mockReturnValue(300)
   const width = vi.spyOn(root, "scrollWidth", "get").mockReturnValue(600)
-  const { component, triggerLoad } = renderLoader({
+  const { triggerLoad } = renderLoader({
     direction: "left",
     intersectionOptions: { root, rootMargin: "50px" }
   })
@@ -125,7 +93,6 @@ it("preserves a visible card on left loads with concurrent appends", async () =>
   })
   Observer.current.intersect()
   await vi.waitFor(() => expect(root.scrollLeft).toBe(150))
-  await unmount(component)
 })
 
 it("uses the nearest scroll container to observe and preserve top position", async () => {
@@ -136,7 +103,7 @@ it("uses the nearest scroll container to observe and preserve top position", asy
   outer.append(inner)
   document.body.append(outer)
   const height = vi.spyOn(inner, "scrollHeight", "get").mockReturnValue(800)
-  const { component, triggerLoad } = renderLoader({ direction: "top" }, inner)
+  const { triggerLoad } = renderLoader({ direction: "top" }, inner)
   try {
     expect(Observer.current.options.root).toBe(inner)
     triggerLoad.mockImplementationOnce(async () => {
@@ -146,7 +113,6 @@ it("uses the nearest scroll container to observe and preserve top position", asy
     await vi.waitFor(() => expect(inner.scrollTop).toBe(200))
     expect(outer.scrollTop).toBe(0)
   } finally {
-    await unmount(component)
     outer.remove()
   }
 })
@@ -157,12 +123,12 @@ it("respects explicit roots including null and detects the root for standalone l
   document.body.append(parent)
   try {
     for (const root of [undefined, document.body, null]) {
-      const { component } = renderLoader(
+      const { destroy } = renderLoader(
         { children: undefined, intersectionOptions: { root } },
         parent
       )
       expect(Observer.current.options.root).toBe(root === undefined ? parent : root)
-      await unmount(component)
+      await destroy()
     }
   } finally {
     parent.remove()
@@ -170,11 +136,10 @@ it("respects explicit roots including null and detects the root for standalone l
 })
 
 it("keeps the built-in styles enabled by default with a custom wrapper class", async () => {
-  const { component } = renderLoader({ class: "feed" })
+  renderLoader({ class: "feed" })
   const wrapper = document.querySelector(".infinite-loader-wrapper.feed")!
   expect(wrapper.classList.contains("infinite-loader--unstyled")).toBe(false)
   expect(wrapper.lastElementChild).toBe(Observer.current.observe.mock.calls[0][0])
-  await unmount(component)
 })
 
 it.each([false, true])("preserves the top position with browser anchoring %s", async (anchored) => {
@@ -182,7 +147,7 @@ it.each([false, true])("preserves the top position with browser anchoring %s", a
   let height = 800
   Object.defineProperty(root, "scrollHeight", { get: () => height })
   root.scrollTop = 40
-  const { component, triggerLoad } = renderLoader({
+  const { triggerLoad } = renderLoader({
     direction: "top",
     intersectionOptions: { root }
   })
@@ -197,7 +162,6 @@ it.each([false, true])("preserves the top position with browser anchoring %s", a
   observer.intersect()
   await vi.waitFor(() => expect(Observer.current).not.toBe(observer))
   expect(root.scrollTop).toBe(340)
-  await unmount(component)
 })
 
 it.each([false, true])(
@@ -207,7 +171,7 @@ it.each([false, true])(
     const height = vi.spyOn(root, "scrollHeight", "get").mockReturnValue(800)
     vi.spyOn(root, "clientHeight", "get").mockReturnValue(400)
     root.scrollTop = 100
-    const { component, triggerLoad } = renderLoader({
+    const { triggerLoad } = renderLoader({
       direction: "top",
       intersectionOptions: { root },
       ...(standalone && { children: undefined })
@@ -230,7 +194,7 @@ it.each([false, true])(
     observer.intersect()
     await vi.waitFor(() => expect(Observer.current).not.toBe(observer))
     list.remove()
-    await unmount(component)
+
     expect(root.scrollTop).toBe(400)
   }
 )
@@ -239,7 +203,7 @@ it("accounts for scrolling during a top load and stops tracking after it settles
   const root = document.createElement("div")
   const height = vi.spyOn(root, "scrollHeight", "get").mockReturnValue(800)
   const remove = vi.spyOn(root, "removeEventListener")
-  const { component, triggerLoad } = renderLoader({
+  const { triggerLoad } = renderLoader({
     direction: "top",
     intersectionOptions: { root }
   })
@@ -251,20 +215,19 @@ it("accounts for scrolling during a top load and stops tracking after it settles
   Observer.current.intersect()
   await vi.waitFor(() => expect(root.scrollTop).toBe(290))
   expect(remove).toHaveBeenCalledWith("scroll", expect.any(Function))
-  await unmount(component)
 })
 
 it("aborts pending work on unmount without marking the page loaded", async () => {
   const root = document.createElement("div")
   const remove = vi.spyOn(root, "removeEventListener")
-  const { component, triggerLoad, loaderState } = renderLoader({
+  const { destroy, triggerLoad, loaderState } = renderLoader({
     direction: "top",
     intersectionOptions: { root }
   })
   const request = Promise.withResolvers<void>()
   triggerLoad.mockReturnValueOnce(request.promise)
   Observer.current.intersect()
-  await unmount(component)
+  await destroy()
   expect(triggerLoad.mock.calls[0][1].aborted).toBe(true)
   expect(loaderState.isFirstLoad).toBe(true)
   expect(remove).toHaveBeenCalledWith("scroll", expect.any(Function))
@@ -278,7 +241,7 @@ it("aborts pending work on unmount without marking the page loaded", async () =>
 it("preserves the document position on a final prepend and respects custom margins", async () => {
   const root = document.documentElement
   const height = vi.spyOn(root, "scrollHeight", "get").mockReturnValue(800)
-  const { component, triggerLoad, loaderState } = renderLoader({
+  const { triggerLoad, loaderState } = renderLoader({
     direction: "top",
     intersectionOptions: { rootMargin: "50px" }
   })
@@ -291,11 +254,10 @@ it("preserves the document position on a final prepend and respects custom margi
   Observer.current.intersect()
   await vi.waitFor(() => expect(root.scrollTop).toBe(200))
   root.scrollTop = 0
-  await unmount(component)
 })
 
 it("keeps the target and loading behavior in unstyled mode", async () => {
-  const { component, triggerLoad } = renderLoader({ unstyled: true, class: "feed compact" })
+  const { triggerLoad } = renderLoader({ unstyled: true, class: "feed compact" })
   const wrapper = document.querySelector(
     ".infinite-loader-wrapper.infinite-loader--unstyled.feed.compact"
   )!
@@ -309,13 +271,12 @@ it("keeps the target and loading behavior in unstyled mode", async () => {
   expect(target.textContent).toContain("Loading")
   await tick()
   expect(target.getAttribute("aria-busy")).toBe("false")
-  await unmount(component)
 })
 
 it.each([false, true])(
   "renders only the target without children (unstyled %s)",
   async (unstyled) => {
-    const { component, loaderState, triggerLoad } = renderLoader({
+    const { loaderState, triggerLoad } = renderLoader({
       children: undefined,
       unstyled,
       class: "feed compact",
@@ -339,19 +300,18 @@ it.each([false, true])(
     await tick()
     expect(triggerLoad).toHaveBeenCalledTimes(2)
     expect(target.textContent).toContain("No results")
-    await unmount(component)
   }
 )
 
 it("waits for the pending load and rechecks the target even when it stayed visible", async () => {
-  const { triggerLoad, component } = renderLoader()
+  const { triggerLoad, destroy } = renderLoader()
   const observer = Observer.current
   expect(observer.options.rootMargin).toBe("0px 0px 200px 0px")
   expect(observer.options.root).toBeNull()
-  observer.intersect(false)
+  observer.intersect(true, false)
   expect(triggerLoad).not.toHaveBeenCalled()
 
-  observer.intersect()
+  observer.intersect(false, true)
   observer.intersect()
   flushSync()
   expect(triggerLoad).toHaveBeenCalledTimes(1)
@@ -365,7 +325,7 @@ it("waits for the pending load and rechecks the target even when it stayed visib
   Observer.current.intersect()
   await tick()
   expect(triggerLoad).toHaveBeenCalledTimes(2)
-  await unmount(component)
+  await destroy()
   expect(Observer.current.disconnect).toHaveBeenCalledOnce()
 })
 
@@ -383,7 +343,7 @@ it.each(["top", "bottom"] as const)(
         observe = observe
       }
     )
-    const { component, loaderState, triggerLoad } = renderLoader({ direction })
+    const { loaderState, triggerLoad } = renderLoader({ direction })
     triggerLoad.mockImplementation(async () => {
       pages++
       loaderState.loaded()
@@ -398,43 +358,31 @@ it.each(["top", "bottom"] as const)(
     expect(observer.disconnect).toHaveBeenCalledOnce()
     expect(observe).toHaveBeenCalledTimes(4)
     expect(document.body.textContent).toContain("No more data")
-    await unmount(component)
   }
 )
 
 it("ignores an intersection queued before a controller error", async () => {
-  const { component, loaderState, triggerLoad } = renderLoader()
+  const { loaderState, triggerLoad } = renderLoader()
   loaderState.error()
   Observer.current.intersect()
   await tick()
-  await unmount(component)
+
   expect(triggerLoad).not.toHaveBeenCalled()
   expect(loaderState.status).toBe("ERROR")
 })
 
 it("ignores an intersection queued for a previous controller", async () => {
-  const controllers = writable(new LoaderState())
-  const selected = fromStore(controllers)
-  const triggerLoad = vi.fn(async () => {})
-  const component = mount(InfiniteLoader, {
-    target: document.body,
-    props: {
-      get loaderState() {
-        return selected.current
-      },
-      triggerLoad
-    }
-  })
-  flushSync()
-  controllers.set(new LoaderState())
+  const { props, triggerLoad } = renderLoader()
+  props.loaderState = new LoaderState()
+
   Observer.current.intersect()
   await tick()
-  await unmount(component)
+
   expect(triggerLoad).not.toHaveBeenCalled()
 })
 
 it("cancels a response already queued when the controller resets", async () => {
-  const { component, loaderState, triggerLoad } = renderLoader()
+  const { loaderState, triggerLoad } = renderLoader()
   const page = Promise.withResolvers<void>()
   const commitPage = vi.fn()
   triggerLoad.mockImplementationOnce((state, signal) =>
@@ -450,14 +398,14 @@ it("cancels a response already queued when the controller resets", async () => {
   loaderState.reset()
   expect(triggerLoad.mock.calls[0][1].aborted).toBe(true)
   await tick()
-  await unmount(component)
+
   expect(commitPage).not.toHaveBeenCalled()
   expect(loaderState.status).toBe("READY")
 })
 
 it("offers a manual retry on rejection and stops observing on completion until reset", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {})
-  const { triggerLoad, loaderState, component } = renderLoader()
+  const { triggerLoad, loaderState } = renderLoader()
   triggerLoad.mockRejectedValueOnce(new Error("offline"))
   Observer.current.intersect()
   await tick()
@@ -478,44 +426,31 @@ it("offers a manual retry on rejection and stops observing on completion until r
   Observer.current.intersect()
   await tick()
   expect(document.body.textContent).toContain("No results")
-  await unmount(component)
 })
 
 it("resets on a changed key without disturbing initial or unchanged data", async () => {
-  const query = writable("first")
-  const key = fromStore(query)
   const loaderState = new LoaderState()
   loaderState.loaded()
   loaderState.complete()
-  const component = mount(InfiniteLoader, {
-    target: document.body,
-    props: {
-      loaderState,
-      get resetKey() {
-        return key.current
-      },
-      triggerLoad: async () => loaderState.complete(),
-      children: createRawSnippet(() => ({ render: () => "<span>List</span>" }))
-    }
-  })
-  flushSync()
+  const { props, triggerLoad } = renderLoader({ loaderState, resetKey: "first" })
+  triggerLoad.mockImplementation(async () => loaderState.complete())
+
   expect(document.body.textContent).toContain("No more data")
-  query.set("first")
+  props.resetKey = "first"
   flushSync()
   expect(loaderState.resetVersion).toBe(0)
-  query.set("second")
+  props.resetKey = "second"
   flushSync()
   expect(loaderState.resetVersion).toBe(1)
   expect(loaderState.isFirstLoad).toBe(true)
   Observer.current.intersect()
   await tick()
   expect(document.body.textContent).toContain("No results")
-  await unmount(component)
 })
 
 it("loads one page per manual click without an observer or a cooldown", async () => {
   vi.stubGlobal("IntersectionObserver", undefined)
-  const { component, triggerLoad, loaderState } = renderLoader({ manual: true, loopMaxCalls: 1 })
+  const { triggerLoad, loaderState } = renderLoader({ manual: true, loopMaxCalls: 1 })
   expect(triggerLoad).not.toHaveBeenCalled()
   const button = document.querySelector("button")!
   expect(button.textContent).toContain("Load more")
@@ -537,12 +472,11 @@ it("loads one page per manual click without an observer or a cooldown", async ()
   loaderState.reset()
   flushSync()
   expect(document.body.textContent).toContain("Load more")
-  await unmount(component)
 })
 
 it("provides a guarded callback and disabled state to a custom manual control", async () => {
   let load!: () => Promise<void>
-  const { component, triggerLoad } = renderLoader({
+  const { triggerLoad } = renderLoader({
     manual: true,
     disabled: true,
     loadButton: createRawSnippet<[() => Promise<void>, boolean]>((getLoad, getDisabled) => {
@@ -553,37 +487,24 @@ it("provides a guarded callback and disabled state to a custom manual control", 
   expect(document.body.textContent).toContain("Paused")
   await load()
   expect(triggerLoad).not.toHaveBeenCalled()
-  await unmount(component)
 })
 
 it("pauses observation and retries without canceling the pending load", async () => {
-  const disabled = writable(false)
-  const paused = fromStore(disabled)
   const request = Promise.withResolvers<void>()
-  const triggerLoad = vi.fn<ComponentProps<typeof InfiniteLoader>["triggerLoad"]>(
-    () => request.promise
-  )
-  const component = mount(InfiniteLoader, {
-    target: document.body,
-    props: {
-      triggerLoad,
-      get disabled() {
-        return paused.current
-      }
-    }
-  })
-  flushSync()
+  const { props, triggerLoad } = renderLoader({ disabled: false })
+  triggerLoad.mockReturnValue(request.promise)
+
   const observer = Observer.current
-  disabled.set(true)
+  props.disabled = true
   flushSync()
   expect(observer.disconnect).toHaveBeenCalledOnce()
   observer.intersect()
   expect(triggerLoad).not.toHaveBeenCalled()
-  disabled.set(false)
+  props.disabled = false
   flushSync()
   expect(Observer.current).not.toBe(observer)
   Observer.current.intersect()
-  disabled.set(true)
+  props.disabled = true
   flushSync()
   const [state, signal] = triggerLoad.mock.calls[0]
   expect(signal.aborted).toBe(false)
@@ -594,19 +515,18 @@ it("pauses observation and retries without canceling the pending load", async ()
   expect(retry.disabled).toBe(true)
   retry.click()
   expect(triggerLoad).toHaveBeenCalledOnce()
-  disabled.set(false)
+  props.disabled = false
   flushSync()
   retry.click()
   await tick()
   expect(triggerLoad).toHaveBeenCalledTimes(2)
-  await unmount(component)
 })
 
 it("keeps a top retry pending when reset and retry happen in the same event", async () => {
   const root = document.createElement("div")
   const height = vi.spyOn(root, "scrollHeight", "get").mockReturnValue(800)
   let retry!: () => Promise<void>
-  const { component, loaderState, triggerLoad } = renderLoader({
+  const { destroy, loaderState, triggerLoad } = renderLoader({
     direction: "top",
     intersectionOptions: { root },
     error: createRawSnippet<[() => Promise<void>]>((getRetry) => {
@@ -630,53 +550,36 @@ it("keeps a top retry pending when reset and retry happen in the same event", as
   height.mockReturnValue(1000)
   request.resolve()
   await loading
-  await unmount(component)
+  await destroy()
   expect(triggerLoad).toHaveBeenCalledOnce()
   expect(root.scrollTop).toBe(290)
 })
 
 it("cancels the previous request on key or controller changes without showing an error", async () => {
-  const query = writable("first")
-  const key = fromStore(query)
-  const state = new LoaderState()
-  const controllers = writable(state)
-  const selected = fromStore(controllers)
-  const triggerLoad = vi.fn(
-    (_state: LoaderState, signal: AbortSignal) =>
+  const { props, loaderState: state, triggerLoad } = renderLoader({ resetKey: "first" })
+  triggerLoad.mockImplementation(
+    (_state, signal) =>
       new Promise<void>((_, reject) => {
         signal.addEventListener("abort", () => reject(signal.reason))
       })
   )
-  const component = mount(InfiniteLoader, {
-    target: document.body,
-    props: {
-      get loaderState() {
-        return selected.current
-      },
-      get resetKey() {
-        return key.current
-      },
-      triggerLoad
-    }
-  })
-  flushSync()
+
   Observer.current.intersect()
-  query.set("second")
+  props.resetKey = "second"
   await tick()
   expect(triggerLoad.mock.calls[0][1].aborted).toBe(true)
   Observer.current.intersect()
   expect(triggerLoad.mock.calls[1][1].aborted).toBe(false)
-  controllers.set(new LoaderState())
+  props.loaderState = new LoaderState()
   await tick()
   expect(triggerLoad.mock.calls[1][1].aborted).toBe(true)
   expect(state.status).toBe("READY")
   expect(document.querySelector('[role="alert"]')).toBeNull()
-  await unmount(component)
 })
 
 it("rechecks a ready target and clears load history and cooldown on reset", async () => {
   vi.useFakeTimers()
-  const { component, loaderState } = renderLoader({ loopMaxCalls: 2 })
+  const { loaderState } = renderLoader({ loopMaxCalls: 2 })
   Observer.current.intersect()
   await tick()
   const ready = Observer.current
@@ -695,13 +598,12 @@ it("rechecks a ready target and clears load history and cooldown on reset", asyn
   expect(document.body.textContent).not.toContain("Potential loop")
   expect(Observer.current).not.toBe(observer)
   expect(vi.getTimerCount()).toBe(0)
-  await unmount(component)
 })
 
 it.each(["resolve", "reject"] as const)(
   "ignores an old request that settles after reset (%s)",
   async (settle) => {
-    const { component, loaderState, triggerLoad } = renderLoader()
+    const { loaderState, triggerLoad } = renderLoader()
     const old = Promise.withResolvers<void>()
     const current = Promise.withResolvers<void>()
     triggerLoad.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise)
@@ -721,13 +623,12 @@ it.each(["resolve", "reject"] as const)(
     await tick()
     expect(loaderState.status).toBe("READY")
     expect(loaderState.isFirstLoad).toBe(false)
-    await unmount(component)
   }
 )
 
 it("counts successful loads in a rolling window and resumes after cooldown", async () => {
   vi.useFakeTimers()
-  const { component } = renderLoader({
+  renderLoader({
     loopMaxCalls: 3,
     loopDetectionTimeout: 100,
     loopTimeout: 500
@@ -746,69 +647,44 @@ it("counts successful loads in a rolling window and resumes after cooldown", asy
   flushSync()
   expect(Observer.current).not.toBe(observer)
   expect(document.body.textContent).not.toContain("Potential loop")
-  await unmount(component)
 })
 
 it("clears automatic cooldown when entering manual mode and keeps retries available", async () => {
   vi.useFakeTimers()
-  const manual = writable(false)
-  const mode = fromStore(manual)
-  const triggerLoad = vi.fn<ComponentProps<typeof InfiniteLoader>["triggerLoad"]>(async () => {})
-  const component = mount(InfiniteLoader, {
-    target: document.body,
-    props: {
-      get manual() {
-        return mode.current
-      },
-      loopMaxCalls: 1,
-      triggerLoad
-    }
-  })
-  flushSync()
+  const { props, triggerLoad } = renderLoader({ manual: false, loopMaxCalls: 1 })
+
   Observer.current.intersect()
   await tick()
   expect(document.body.textContent).toContain("Potential loop")
-  manual.set(true)
+  props.manual = true
   flushSync()
   expect(vi.getTimerCount()).toBe(0)
   triggerLoad.mockImplementationOnce(async (state) => state.error())
   document.querySelector("button")!.click()
   await tick()
-  manual.set(false)
+  props.manual = false
   flushSync()
   expect(document.body.textContent).toContain("Retry")
   document.querySelector("button")!.click()
   await tick()
   expect(triggerLoad).toHaveBeenCalledTimes(3)
-  await unmount(component)
 })
 
 it("does not count a manual request that finishes in automatic mode", async () => {
-  const manual = writable(true)
-  const mode = fromStore(manual)
   const page = Promise.withResolvers<void>()
-  const component = mount(InfiniteLoader, {
-    target: document.body,
-    props: {
-      get manual() {
-        return mode.current
-      },
-      loopMaxCalls: 1,
-      triggerLoad: () => page.promise
-    }
-  })
-  flushSync()
+  const { props, triggerLoad } = renderLoader({ manual: true, loopMaxCalls: 1 })
+  triggerLoad.mockReturnValue(page.promise)
+
   document.querySelector("button")!.click()
-  manual.set(false)
+  props.manual = false
   flushSync()
   page.resolve()
   await vi.waitFor(() => expect(document.querySelector('[aria-busy="false"]')).toBeTruthy())
   expect(document.body.textContent).not.toContain("Potential loop")
-  await unmount(component)
 })
 
 it("lets callbacks guard late error writes while keeping the same controller", async () => {
-  const { component, loaderState, triggerLoad } = renderLoader()
+  const { loaderState, triggerLoad } = renderLoader()
   const old = Promise.withResolvers<void>()
   const fresh = Promise.withResolvers<void>()
   triggerLoad
@@ -833,89 +709,66 @@ it("lets callbacks guard late error writes while keeping the same controller", a
   await tick()
   expect(loaderState.status).toBe("READY")
   expect(loaderState.isFirstLoad).toBe(false)
-  await unmount(component)
 })
 
 it("keeps a replacement controller's server data when its key changes too", async () => {
-  const page = writable({ state: new LoaderState(), key: 1 })
-  const current = fromStore(page)
-  const triggerLoad = vi.fn<ComponentProps<typeof InfiniteLoader>["triggerLoad"]>(
-    () => new Promise<void>(() => {})
-  )
-  const component = mount(InfiniteLoader, {
-    target: document.body,
-    props: {
-      get loaderState() {
-        return current.current.state
-      },
-      get resetKey() {
-        return current.current.key
-      },
-      triggerLoad
-    }
-  })
-  flushSync()
+  const { props, triggerLoad } = renderLoader({ resetKey: 1 })
+  triggerLoad.mockReturnValue(new Promise<void>(() => {}))
+
   Observer.current.intersect()
   const next = new LoaderState({ initiallyLoaded: true })
   next.complete()
-  page.set({ state: next, key: 2 })
+  props.loaderState = next
+  props.resetKey = 2
   await tick()
   expect(triggerLoad.mock.calls[0][1].aborted).toBe(true)
   expect(next.resetVersion).toBe(0)
   expect(document.body.textContent).toContain("No more data")
-  page.set({ state: next, key: 3 })
+  props.resetKey = 3
   await tick()
   expect(next.resetVersion).toBe(1)
   expect(next.status).toBe("READY")
-  await unmount(component)
 })
 
 it("reports pending and disabled retries to custom error controls", async () => {
   const page = Promise.withResolvers<void>()
-  const disabled = writable(false)
-  const paused = fromStore(disabled)
+
   let retry!: () => Promise<void>
   let unavailable!: () => boolean
-  const triggerLoad = vi.fn(async (state: LoaderState) => {
+  const { props, triggerLoad } = renderLoader({
+    disabled: false,
+
+    error: createRawSnippet<[() => Promise<void>, boolean]>((getRetry, getDisabled) => {
+      retry = getRetry()
+      unavailable = getDisabled
+      return { render: () => "<span>Try again</span>" }
+    })
+  })
+  triggerLoad.mockImplementation(async (state) => {
     state.error()
     await page.promise
   })
-  const component = mount(InfiniteLoader, {
-    target: document.body,
-    props: {
-      get disabled() {
-        return paused.current
-      },
-      triggerLoad,
-      error: createRawSnippet<[() => Promise<void>, boolean]>((getRetry, getDisabled) => {
-        retry = getRetry()
-        unavailable = getDisabled
-        return { render: () => "<span>Try again</span>" }
-      })
-    }
-  })
-  flushSync()
+
   Observer.current.intersect()
   flushSync()
   expect(unavailable()).toBe(true)
   await retry()
   page.resolve()
   await vi.waitFor(() => expect(unavailable()).toBe(false))
-  disabled.set(true)
+  props.disabled = true
   flushSync()
   expect(unavailable()).toBe(true)
   await retry()
   expect(triggerLoad).toHaveBeenCalledOnce()
-  disabled.set(false)
+  props.disabled = false
   flushSync()
   expect(unavailable()).toBe(false)
   await retry()
   expect(triggerLoad).toHaveBeenCalledTimes(2)
-  await unmount(component)
 })
 
 it("keeps keyboard focus through manual loads, retries and completion", async () => {
-  const { component, triggerLoad } = renderLoader({ manual: true })
+  const { triggerLoad } = renderLoader({ manual: true })
   const target = document.querySelector(".infinite-intersection-target")!
   const button = () => document.querySelector("button")!
   button().focus()
@@ -934,11 +787,10 @@ it("keeps keyboard focus through manual loads, retries and completion", async ()
       expect(document.activeElement).toBe(action === "complete" ? target : button())
     })
   }
-  await unmount(component)
 })
 
 it("does not steal focus when the reader moves on during a manual load", async () => {
-  const { component, triggerLoad } = renderLoader({ manual: true })
+  const { triggerLoad } = renderLoader({ manual: true })
   const page = Promise.withResolvers<void>()
   triggerLoad.mockReturnValueOnce(page.promise)
   const button = document.querySelector("button")!
@@ -952,39 +804,38 @@ it("does not steal focus when the reader moves on during a manual load", async (
   await vi.waitFor(() => expect(document.querySelector("button")).toBeTruthy())
   expect(document.activeElement).toBe(other)
   other.remove()
-  await unmount(component)
 })
 
 it("releases a settled request before later reset and unmount", async () => {
-  const { component, loaderState, triggerLoad } = renderLoader()
+  const { destroy, loaderState, triggerLoad } = renderLoader()
   Observer.current.intersect()
   await tick()
   const signal = triggerLoad.mock.calls[0][1]
   loaderState.reset()
-  await unmount(component)
+  await destroy()
   expect(signal.aborted).toBe(false)
 })
 
 it("ignores retained manual controls after unmount", async () => {
   let load!: () => Promise<void>
-  const { component, triggerLoad } = renderLoader({
+  const { destroy, triggerLoad } = renderLoader({
     manual: true,
     loadButton: createRawSnippet<[() => Promise<void>, boolean]>((getLoad) => {
       load = getLoad()
       return { render: () => "<span>More</span>" }
     })
   })
-  await unmount(component)
+  await destroy()
   await load()
   expect(triggerLoad).not.toHaveBeenCalled()
 })
 
 it("disposes the cooldown timer on unmount", async () => {
   vi.useFakeTimers()
-  const { component } = renderLoader({ loopMaxCalls: 1 })
+  const { destroy } = renderLoader({ loopMaxCalls: 1 })
   Observer.current.intersect()
   await tick()
   expect(vi.getTimerCount()).toBe(1)
-  await unmount(component)
+  await destroy()
   expect(vi.getTimerCount()).toBe(0)
 })
