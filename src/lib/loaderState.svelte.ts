@@ -48,6 +48,7 @@ export const LoadResult = Object.freeze({
 
 /**
  * Load one page synchronously or asynchronously. Callbacks may omit trailing arguments.
+ * Thrown or rejected errors become state.cause without logging or rethrowing.
  * @param state The list controller, shared across requests.
  * @param signal Aborted on reset, replacement or unmount. Check it before applying late responses.
  * @returns A LoadResult or nothing for success. Canceled requests have their results ignored.
@@ -260,7 +261,6 @@ export function createRequests(getState: () => LoaderState) {
       if (restoration) await restoration
     } catch (error) {
       if (!isCurrent()) return
-      console.error(error)
       state.error(error)
     } finally {
       finish()

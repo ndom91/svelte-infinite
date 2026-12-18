@@ -203,7 +203,6 @@ it("ignores retained manual controls after unmount", async () => {
 it.each(["throw", "report"] as const)(
   "passes the original cause to custom errors and clears it on retry (%s)",
   async (mode) => {
-    vi.spyOn(console, "error").mockImplementation(() => {})
     const cause = mode === "throw" ? new Error("offline") : { code: 429 }
     let retry!: () => Promise<void>
     let received: unknown

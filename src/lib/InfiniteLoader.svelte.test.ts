@@ -177,11 +177,14 @@ it("ignores an intersection queued for a previous controller", async () => {
 })
 
 it("offers a manual retry on rejection and stops observing on completion until reset", async () => {
-  vi.spyOn(console, "error").mockImplementation(() => {})
+  const log = vi.spyOn(console, "error").mockImplementation(() => {})
   const { triggerLoad, loaderState } = renderLoader()
-  triggerLoad.mockRejectedValueOnce(new Error("offline"))
+  const failure = new Error("offline")
+  triggerLoad.mockRejectedValueOnce(failure)
   Observer.current.intersect()
   await tick()
+  expect(loaderState.cause).toBe(failure)
+  expect(log).not.toHaveBeenCalled()
   const button = document.querySelector("button")!
   expect(button.textContent).toContain("Retry")
   button.click()
@@ -214,7 +217,7 @@ it("accepts a synchronous callback without starting overlapping loads", async ()
 })
 
 it("retries a synchronous exception and honors explicit completion", async () => {
-  vi.spyOn(console, "error").mockImplementation(() => {})
+  const log = vi.spyOn(console, "error").mockImplementation(() => {})
   const { triggerLoad, loaderState } = renderLoader({ manual: true })
   const cause = new Error("Cache unavailable")
   triggerLoad
@@ -225,6 +228,7 @@ it("retries a synchronous exception and honors explicit completion", async () =>
   document.querySelector("button")!.click()
   await tick()
   expect(loaderState.cause).toBe(cause)
+  expect(log).not.toHaveBeenCalled()
   expect(document.body.textContent).toContain("Retry")
   document.querySelector("button")!.click()
   await tick()

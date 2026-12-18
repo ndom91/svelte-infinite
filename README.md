@@ -268,10 +268,10 @@ function loadMore() {
 
 ### Errors and cancellation
 
-- **Failure** — throw or call `state.error(cause)` to pause loading until retry or reset. `state.cause` holds the original value until retry, reset or another status change. The default UI keeps the details private.
+- **Failure** — throw or call `state.error(cause)` to pause loading until retry or reset. `state.cause` holds the original value until retry, reset or another status change. The default UI keeps the details private. The loader does not log failures or rethrow them from `load()` or `retry()`.
 - **Cancellation** — pass `signal` to `fetch`. Resetting, replacing the controller or unmounting aborts the signal. The loader ignores returned results and errors from canceled requests. Check `signal.aborted` before updating items or calling controller methods after an `await`, including in a `catch` block. Requests share the same controller, so a late `state.error()` can affect a newer load.
 
-If you handle errors yourself, guard the write like this.
+To log failures in your app, check for cancellation before reporting the error.
 
 ```ts
 try {
@@ -280,7 +280,9 @@ try {
   if (!page.length) return state.complete()
   users.push(...page)
 } catch (cause) {
-  if (!signal.aborted) state.error(cause)
+  if (signal.aborted) return
+  console.error("Could not load users", cause)
+  state.error(cause)
 }
 ```
 
