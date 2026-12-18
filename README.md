@@ -342,7 +342,13 @@ pnpm build
 
 ### Publishing to npm
 
-[Publish to npm](.github/workflows/publish.yml) runs on new stable tags such as `v1.2.3`. It checks that the commit is on `main` and that the tag matches the package version. After lint, type checks, tests, and a production build, a separate job publishes the verified tarball with [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and provenance. Prerelease tags and updates to existing tags do not publish.
+[Publish to npm and GitHub](.github/workflows/publish.yml) runs on new stable tags such as `v1.2.3`. Prerelease tags and updates to existing tags do not publish.
+
+1. `build` checks that the commit is on `main` and the tag matches the package version. It runs lint, type checks, tests and a production build, then packs the library.
+2. `publish` publishes that tarball with [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and provenance.
+3. After npm accepts the package, `release` creates a [GitHub Release](https://github.com/ndom91/svelte-infinite/releases) for the existing tag with generated release notes and a link to the exact npm version.
+
+If only `release` fails, use **Re-run failed jobs** in GitHub Actions to retry without publishing to npm again. The job skips existing stable releases and leaves drafts and prereleases for manual review.
 
 **One-time setup** — restrict the GitHub `npm` environment to deployment tags matching `v*.*.*`. Limit who can create release tags with a repository ruleset. As an authenticated npm maintainer, authorize the workflow using a recent npm CLI with `npm trust` support.
 

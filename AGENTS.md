@@ -70,4 +70,5 @@ Only push release tags or publish with explicit user authorization. Follow the
 - Use a patch for fixes and a minor for compatible features. Flag breaking changes and document migration steps.
 - Choose an unused version. Push the version commit to `main` and verify it on the remote before pushing the matching signed `vX.Y.Z` tag.
 - Never move a published tag. GitHub Actions publishes the verified tarball using npm trusted publishing and provenance.
-- Confirm both workflow jobs succeeded and verify the published version on npm. Registry processing can take several minutes.
+- Confirm `build`, `publish` and `release` succeeded. Verify the GitHub Release and npm version. Registry processing can take several minutes.
+- If GitHub Release creation fails after npm succeeds, rerun only the failed job. Preserve the existing tag and npm version.

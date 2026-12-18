@@ -1,4 +1,4 @@
-name: Publish to npm
+name: Publish to npm and GitHub
 
 on:
   push:
@@ -87,3 +87,35 @@ jobs:
             }
           '
           npm publish "$package" --ignore-scripts --access public --provenance
+
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release for the published version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Include drafts and let API errors fail the job before creating anything.
+          existing=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -r --arg tag "$GITHUB_REF_NAME" '
+              .[] | select(.tag_name == $tag) |
+              if .draft or .prerelease then "review" else "published" end')
+          if [ "$existing" = published ]; then
+            echo "GitHub Release $GITHUB_REF_NAME already exists."
+            exit 0
+          elif [ -n "$existing" ]; then
+            echo "::error::A draft or prerelease already exists for $GITHUB_REF_NAME. Review it before retrying."
+            exit 1
+          fi
+
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --notes "[svelte-infinite@${GITHUB_REF_NAME#v} on npm](https://www.npmjs.com/package/svelte-infinite/v/${GITHUB_REF_NAME#v})" \
+            --generate-notes
