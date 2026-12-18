@@ -13,7 +13,7 @@
     loopTimeout?: number
     loopDetectionTimeout?: number
     loopMaxCalls?: number
-    /** Defaults to a 200px margin at the loading edge. Set root for nested scrollers. */
+    /** Detects the nearest scroll container. Set root to null to use the viewport. */
     intersectionOptions?: IntersectionObserverInit
     loaderState: LoaderState
     /** Omit to render just the target and status UI next to your list. */
@@ -102,9 +102,15 @@
     }
   }
 
-  function scrollRoot() {
-    const root = intersectionOptions.root ?? document
-    return root instanceof Document ? (root.scrollingElement ?? root.documentElement) : root
+  function resolveRoot(node: Element) {
+    if (intersectionOptions.root !== undefined) return intersectionOptions.root
+    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+      if (parent === document.body || parent === document.documentElement) break
+      const { overflowY, overflow } = getComputedStyle(parent)
+      const value = overflowY || overflow.split(" ").at(-1)
+      if (value === "auto" || value === "scroll") return parent
+    }
+    return null
   }
 
   // Look inside list containers as well as directly rendered rows.
@@ -119,8 +125,11 @@
   }
 
   function trackPosition() {
-    const root = scrollRoot()
-    const scroller = intersectionOptions.root ?? document
+    const scroller = resolveRoot(targetNode) ?? document
+    const root =
+      scroller instanceof Document
+        ? (scroller.scrollingElement ?? scroller.documentElement)
+        : scroller
     const viewportTop = () => (scroller instanceof Document ? 0 : root.getBoundingClientRect().top)
     const top = viewportTop()
     const anchor = visibleAnchor(targetNode.nextElementSibling, top, top + root.clientHeight)
@@ -137,7 +146,7 @@
     return {
       stop: () => scroller.removeEventListener("scroll", savePosition),
       restore() {
-        if (direction !== "top" || root !== scrollRoot()) return
+        if (direction !== "top" || scroller !== (resolveRoot(targetNode) ?? document)) return
         // Only compensate for movement above the reader that the browser didn't handle.
         if (anchor?.isConnected) {
           root.scrollTop += anchor.getBoundingClientRect().top - viewportTop() - offset
@@ -206,7 +215,8 @@
       },
       {
         rootMargin: direction === "top" ? "200px 0px 0px 0px" : "0px 0px 200px 0px",
-        ...intersectionOptions
+        ...intersectionOptions,
+        root: resolveRoot(node)
       }
     )
     observer.observe(node)

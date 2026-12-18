@@ -113,9 +113,13 @@ The [demo](https://github.com/ndom91/svelte-infinite/tree/main/src/routes) rende
 
 A rejected promise or a call to `error()` pauses automatic loading until the user retries or you reset the controller.
 
+### Scroll containers
+
+The loader finds the closest ancestor with `overflow-y: auto` or `scroll`, even before the list is long enough to scroll. Otherwise it uses the viewport. It checks again whenever it starts observing. Set `intersectionOptions={{ root: container }}` to choose a specific ancestor or `intersectionOptions={{ root: null }}` to force the viewport.
+
 ### Loading older items at the top
 
-Use `direction="top"` for a message history. Prepend the older messages before the promise resolves. For a nested scrolling element, pass it as `intersectionOptions.root` so the loader adjusts the correct element.
+Use `direction="top"` for a message history. Prepend the older messages before the promise resolves. The loader adjusts the same scroll container it observes.
 
 Use a keyed `{#each}` block with stable IDs. The loader keeps a visible item in place as Svelte inserts older rows, even if new messages arrive below it during the request. If no visible element survives the update, the loader falls back to the change in scroll height.
 
@@ -127,7 +131,6 @@ This example expects each page in chronological order, starting with the most re
 
   const loaderState = new LoaderState()
   const messages = $state<{ id: number; body: string }[]>([])
-  let container = $state<HTMLDivElement>()
 
   async function loadOlder() {
     const before = messages[0]?.id ?? ""
@@ -141,13 +144,8 @@ This example expects each page in chronological order, starting with the most re
   }
 </script>
 
-<div style="max-height: 60vh; overflow-y: auto" bind:this={container}>
-  <InfiniteLoader
-    {loaderState}
-    triggerLoad={loadOlder}
-    direction="top"
-    intersectionOptions={{ root: container }}
-  >
+<div style="max-height: 60vh; overflow-y: auto">
+  <InfiniteLoader {loaderState} triggerLoad={loadOlder} direction="top">
     {#each messages as message (message.id)}
       <p>{message.body}</p>
     {/each}
@@ -239,7 +237,7 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
   - Calls `loaderState.reset()` when the key changes according to `Object.is`. Use a stable value such as a search string or tab ID.
 - `intersectionOptions` ([`IntersectionObserverInit`](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/IntersectionObserver#options)) - optional
   - The default `rootMargin` starts fetching 200px before the loading edge reaches the viewport. It is `"0px 0px 200px 0px"` for bottom loading and `"200px 0px 0px 0px"` for top loading. Set `rootMargin: "0px"` to wait until the target is visible.
-  - Pass the scrolling element as `root` for a nested list. The default is the viewport.
+  - Omit `root` to detect the nearest scroll container. An explicit element or `null` overrides detection.
 - `loopTimeout: number = 3000` - optional
   - Length of the cool down period (in milliseconds).
 - `loopDetectionTimeout: number = 2000` - optional

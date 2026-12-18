@@ -12,7 +12,6 @@
     if (data.items.length >= data.totalCount) state.complete()
     return state
   })
-  let rootElement = $state<HTMLElement>()
 
   async function loadMore() {
     const state = loaderState
@@ -34,11 +33,7 @@
   <nav>
     <h1>Svelte Infinite</h1>
   </nav>
-  <!--
-    This '.content' element is my IntersectionObserver root because it is the
-    element which has the 'overflow-y: scroll' property on it.
-  -->
-  <div class="content" bind:this={rootElement}>
+  <div class="content">
     <p>
       <span><strong>Instructions</strong>: Just keep scrolling.</span>
       <span>
@@ -49,7 +44,7 @@
       {loaderState}
       triggerLoad={loadMore}
       loopDetectionTimeout={7500}
-      intersectionOptions={{ root: rootElement, rootMargin: "0px 0px 500px 0px" }}
+      intersectionOptions={{ rootMargin: "0px 0px 500px 0px" }}
     >
       {#each allItems as user (user.id)}
         <UserCard {user} />

@@ -14,11 +14,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function renderLoader(props: Partial<ComponentProps<typeof InfiniteLoader>> = {}) {
+function renderLoader(
+  props: Partial<ComponentProps<typeof InfiniteLoader>> = {},
+  target: HTMLElement = document.body
+) {
   const loaderState = new LoaderState()
   const triggerLoad = vi.fn(async () => {})
   const component = mount(InfiniteLoader, {
-    target: document.body,
+    target,
     props: {
       loaderState,
       triggerLoad,
@@ -29,6 +32,47 @@ function renderLoader(props: Partial<ComponentProps<typeof InfiniteLoader>> = {}
   flushSync()
   return { loaderState, triggerLoad, component }
 }
+
+it("uses the nearest scroll container to observe and preserve top position", async () => {
+  const outer = document.createElement("section")
+  outer.style.overflowY = "scroll"
+  const inner = document.createElement("div")
+  inner.style.overflow = "auto"
+  outer.append(inner)
+  document.body.append(outer)
+  const height = vi.spyOn(inner, "scrollHeight", "get").mockReturnValue(800)
+  const { component, triggerLoad } = renderLoader({ direction: "top" }, inner)
+  try {
+    expect(Observer.current.options.root).toBe(inner)
+    triggerLoad.mockImplementationOnce(async () => {
+      height.mockReturnValue(1000)
+    })
+    Observer.current.intersect()
+    await vi.waitFor(() => expect(inner.scrollTop).toBe(200))
+    expect(outer.scrollTop).toBe(0)
+  } finally {
+    await unmount(component)
+    outer.remove()
+  }
+})
+
+it("respects explicit roots including null and detects the root for standalone loaders", async () => {
+  const parent = document.createElement("div")
+  parent.style.overflowY = "auto"
+  document.body.append(parent)
+  try {
+    for (const root of [undefined, document.body, null]) {
+      const { component } = renderLoader(
+        { children: undefined, intersectionOptions: { root } },
+        parent
+      )
+      expect(Observer.current.options.root).toBe(root === undefined ? parent : root)
+      await unmount(component)
+    }
+  } finally {
+    parent.remove()
+  }
+})
 
 it("keeps the built-in styles enabled by default with a custom wrapper class", async () => {
   const { component } = renderLoader({ class: "feed" })
@@ -203,6 +247,7 @@ it("waits for the pending load and rechecks the target even when it stayed visib
   const { triggerLoad, component } = renderLoader()
   const observer = Observer.current
   expect(observer.options.rootMargin).toBe("0px 0px 200px 0px")
+  expect(observer.options.root).toBeNull()
   observer.intersect(false)
   expect(triggerLoad).not.toHaveBeenCalled()
 
