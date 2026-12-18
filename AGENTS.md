@@ -62,7 +62,7 @@ pnpm test:browser
 pnpm test:compat
 ```
 
-[Browser tests](e2e/demo.spec.ts) run in Chromium against the built demo. Rebuild before running them after edits. Use controlled responses for the demo’s intentionally unreliable endpoint. CI also installs Chromium’s OS dependencies with `--with-deps`.
+Chromium tests cover the [built demo](e2e/demo.spec.ts) and [scroll anchoring in custom layouts](e2e/scroll.spec.ts) using the packaged scroll helper. Rebuild before running them after edits. Use controlled responses for the demo’s intentionally unreliable endpoint. CI also installs Chromium’s OS dependencies with `--with-deps`.
 
 After building, `pnpm size` measures the minified client bundle with built-in CSS and excludes the Svelte runtime. CI reports the result in the job summary and fails above 4.5 KiB gzipped. Review size changes before adjusting the budget in [scripts/size.mjs](scripts/size.mjs).
 
