@@ -20,14 +20,14 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#examples">Examples</a> ·
   <a href="#api">API</a> ·
-  <a href="https://github.com/ndom91/svelte-infinite/blob/main/docs/migration_v1.0.0.md">Migrating to v1</a> ·
+  <a href="https://github.com/ndom91/svelte-infinite/blob/main/docs/migration_v1.0.1.md">Migrating to v1</a> ·
   <a href="#contributing">Contributing</a>
 </p>
 
 ## Quick start
 
 ```sh
-pnpm install svelte-infinite
+pnpm add svelte-infinite
 ```
 
 Svelte Infinite requires Svelte 5.29 or later in the 5.x series. It works with or without SvelteKit and adds no runtime dependencies.
@@ -66,7 +66,7 @@ The loader starts fetching **200px before the end** of the list. After each succ
 
 ## Examples
 
-Try the [live demo](https://svelte-5-infinite.vercel.app). Scroll down in **Feed**, scroll up in **Chat**, move sideways in **Cards**, or use the **Load more** button in **Manual**. Switching examples cancels any pending request and starts again with the first page.
+Try the [live demo](https://svelte-5-infinite.vercel.app). Scroll down in **Feed**, scroll up in **Chat**, move sideways in **Cards**, or use the **Load more** button in **Manual**. Each example starts with the same 20 rows from the server. Switching examples cancels any pending request and restores that first page. If a request fails, select **Try again** to retry the same page.
 
 [Chat history](#chat-history) · [Horizontal cards](#horizontal-cards) · [Load more button](#load-more-button) · [Standalone loader](#standalone-loader) · [Search and filters](#search-and-filters) · [SvelteKit and SSR](#sveltekit-and-ssr)
 
@@ -201,12 +201,12 @@ If the server rendered the first page, pass `initiallyLoaded={items.length > 0}`
 <details>
 <summary>Show the SvelteKit page with a server-rendered first page</summary>
 
-The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes/+page.server.ts) and its [pagination endpoint](https://github.com/ndom91/svelte-infinite/blob/main/src/routes/api/data/+server.ts) both return `{ items, totalCount }`. This page creates a new controller when navigation replaces the server data.
+The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes/+page.server.ts) and its [pagination endpoint](https://github.com/ndom91/svelte-infinite/blob/main/src/routes/api/data/+server.ts) both return `{ items, totalCount }`. Like the [demo list](https://github.com/ndom91/svelte-infinite/blob/main/src/routes/lib/DemoList.svelte), this example creates a new controller when navigation replaces the server data.
 
 ```svelte
 <script lang="ts">
   import { resolve } from "$app/paths"
-  import { InfiniteLoader, LoaderState, type LoadHandler } from "svelte-infinite"
+  import { InfiniteLoader, LoaderState, LoadResult, type LoadHandler } from "svelte-infinite"
   import type { PageData, PageProps } from "./$types"
 
   const { data }: PageProps = $props()
@@ -217,15 +217,15 @@ The [demo server](https://github.com/ndom91/svelte-infinite/blob/main/src/routes
     return state
   })
 
-  const loadMore: LoadHandler = async (state, signal) => {
+  const loadMore: LoadHandler = async (_state, signal) => {
     const response = await fetch(`${resolve("/api/data")}?skip=${items.length}`, { signal })
     if (!response.ok) throw new Error("Could not load the next page")
 
     const page: PageData = await response.json()
     if (signal.aborted) return
-    if (!page.items.length) return state.complete()
+    if (!page.items.length) return LoadResult.empty
     items = [...items, ...page.items]
-    state.loaded({ complete: items.length >= page.totalCount })
+    return items.length >= page.totalCount ? LoadResult.lastPage : LoadResult.loaded
   }
 </script>
 
@@ -324,7 +324,11 @@ const labels: Partial<Record<LoadStatus, string>> = { LOADING: "Fetching message
 
 ### Scroll containers
 
-The loader finds the nearest ancestor with `auto` or `scroll` overflow on the loading axis, even before the list fills it. It skips an `auto` ancestor that hides overflow on the other axis and has neither a scroll range nor a maximum size on the loading axis. If no ancestor qualifies, it uses the viewport. `distance` extends only the loading edge, in pixels. Negative or non-finite values fall back to 200. An explicit `intersectionOptions.rootMargin` overrides `distance`.
+The loader looks for the nearest ancestor with `overflow: auto` or `scroll` on the loading axis. A list with `max-height` and `overflow-y: auto` works even before it fills the container. If no ancestor qualifies, the loader uses the viewport.
+
+A wrapper that only clips content sideways with `overflow-x: hidden` can also appear vertically scrollable to the browser. The loader skips it when the computed `overflow-y` is `auto`, the wrapper has no vertical scroll range and `max-height` is `none`. For horizontal lists, the same rule applies with the axes reversed. Set `intersectionOptions.root` to choose a specific container.
+
+`distance` extends only the loading edge, in pixels. Negative or non-finite values fall back to 200. An explicit `intersectionOptions.rootMargin` overrides `distance`.
 
 | To do this                          | Pass this prop                              |
 | ----------------------------------- | ------------------------------------------- |
@@ -333,11 +337,11 @@ The loader finds the nearest ancestor with `auto` or `scroll` overflow on the lo
 | Wait until the target is visible    | `distance={0}`                              |
 | Fetch 500px before the loading edge | `distance={500}`                            |
 
-For top and left loads, the loader tracks a visible keyed item and compensates for movement the browser hasn't already handled. If the item disappears, it preserves the distance from the bottom or right edge, including in right-to-left layouts.
+For top and left loads, keep row keys stable. The loader tracks a visible item and corrects any movement left after native scroll anchoring. It makes the correction immediately, even with `scroll-behavior: smooth`. If a child element disappears, the loader can use the surviving row. If no anchor survives, it preserves the offset from the bottom or right edge, including in right-to-left layouts.
 
 ### Loop protection
 
-By default, five successful automatic loads within two seconds trigger a three-second pause. The loader then checks the target again. This protects against an endpoint that keeps returning empty pages without signaling the end of the list.
+By default, five successful loads within two seconds trigger a three-second pause. Only loads in automatic mode that leave the controller ready count, including calls to `loaderState.load()`. After the pause, the loader checks the target again. This protects against an endpoint that keeps returning empty pages without signaling the end of the list.
 
 Set any subset of the following options with `loopProtection={{ maxCalls: 3, windowMs: 2000, cooldownMs: 5000 }}`. Use the exported `LoopProtectionOptions` type for shared settings.
 
@@ -386,7 +390,7 @@ For controls outside the loader, use `canLoad` and `canRetry`. Both are reactive
 
 ### Messages
 
-Pass a partial `LoaderMessages` object to translate or change the built-in text. The labels update when the prop changes. A custom snippet replaces its corresponding UI, including its labels. Missing or blank values keep the defaults.
+Pass a partial `LoaderMessages` object to translate or change the built-in text. The labels update when the prop changes. A custom snippet replaces its corresponding UI, including its labels. The loader trims whitespace and uses the defaults for missing or blank labels.
 
 ```svelte
 <InfiniteLoader
@@ -471,7 +475,7 @@ pnpm test:browser
 pnpm test:compat
 ```
 
-The browser tests start the built demo on port 4173 and use controlled responses for scrolling, anchoring, retries and cancellation. Install Chromium once, then rerun `pnpm build` and `pnpm test:browser` after edits. On Linux, add `--with-deps` to the browser install command if system dependencies are missing.
+The browser tests start the built demo on port 4173 and use controlled responses for scrolling, retries and cancellation. They also test the packaged scroll helper in nested, smooth-scrolling and right-to-left layouts. Install Chromium once, then rerun `pnpm build` and `pnpm test:browser` after edits. On Linux, add `--with-deps` to the browser install command if system dependencies are missing.
 
 After building, `pnpm size` measures the minified client bundle with built-in CSS and excludes the Svelte runtime. CI reports the result in the job summary and fails above 4.5 KiB gzipped.
 
