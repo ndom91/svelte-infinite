@@ -33,17 +33,16 @@ pnpm add svelte-infinite
 yarn add svelte-infinite
 ```
 
-Create one `LoaderState` per list. In this example, `/api/users` returns an array and an empty array signals the end of the list.
+Each loader creates its own controller and passes it to `triggerLoad`. In this example, `/api/users` returns an array and an empty array signals the end of the list.
 
 ```svelte
 <script lang="ts">
-  import { InfiniteLoader, LoaderState } from "svelte-infinite"
+  import { InfiniteLoader, type LoaderState } from "svelte-infinite"
 
   type User = { id: number; name: string }
-  const loaderState = new LoaderState()
   const users = $state<User[]>([])
 
-  async function loadMore() {
+  async function loadMore(loaderState: LoaderState) {
     const response = await fetch(`/api/users?skip=${users.length}`)
     if (!response.ok) return loaderState.error()
 
@@ -51,11 +50,10 @@ Create one `LoaderState` per list. In this example, `/api/users` returns an arra
     if (!page.length) return loaderState.complete()
 
     users.push(...page)
-    loaderState.loaded()
   }
 </script>
 
-<InfiniteLoader {loaderState} triggerLoad={loadMore}>
+<InfiniteLoader triggerLoad={loadMore}>
   {#each users as user (user.id)}
     <div>{user.name}</div>
   {/each}
@@ -122,14 +120,14 @@ The loader finds the closest ancestor with `overflow-y: auto` or `scroll`, even 
 The default indicator pairs the text “Loading...” with a CSS spinner that inherits the text color. It stays still when the user requests reduced motion. Pass `unstyled` for plain text or replace the entire indicator with a `loading` snippet. For example, use the browser’s native progress indicator or a custom label.
 
 ```svelte
-<InfiniteLoader {loaderState} triggerLoad={loadMore}>
+<InfiniteLoader triggerLoad={loadMore}>
   {#snippet loading()}
     <progress aria-label="Loading users"></progress>
   {/snippet}
 </InfiniteLoader>
 ```
 
-For a text-only indicator that distinguishes the first request from later pages, use this snippet inside the loader.
+With an explicit controller, use this snippet inside the loader to distinguish the first request from later pages.
 
 ```svelte
 {#snippet loading()}
@@ -183,7 +181,7 @@ Omit `children` to render just the target and its status UI. Named snippets such
     <li>{user.name}</li>
   {/each}
 </ul>
-<InfiniteLoader {loaderState} triggerLoad={loadMore} class="feed" />
+<InfiniteLoader triggerLoad={loadMore} class="feed" />
 ```
 
 ### Resetting a filtered list
@@ -247,10 +245,10 @@ The `loaderState` controller has 4 methods on it. You should call these at the a
 
 ### `InfiniteLoader` Props
 
-- `loaderState: LoaderState` - **required**
-  - A separate instance of the `LoaderState` class for each list.
-- `triggerLoad: () => Promise<void>` - **required**
-  - The async function to call when we should attempt to load more data to show.
+- `loaderState: LoaderState` - optional
+  - Each loader creates a private controller by default. Pass your own `new LoaderState()` to control a list from outside the callback. Use one controller per list.
+- `triggerLoad: (state: LoaderState) => Promise<void>` - **required**
+  - Receives the active controller. Resolving the promise marks the page loaded unless you call `complete()` or `error()`. Existing callbacks that take no arguments still work.
 - `direction: "top" | "bottom" = "bottom"` - optional
   - Places the target before or after the items. Top loading defaults to a `rootMargin` of `"200px 0px 0px 0px"`. An explicit `rootMargin` takes precedence in either direction.
 - `resetKey: unknown` - optional

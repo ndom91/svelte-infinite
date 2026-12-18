@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, tick, untrack, type Snippet } from "svelte"
-  import { STATUS, type LoaderState } from "./loaderState.svelte.js"
+  import { STATUS, LoaderState } from "./loaderState.svelte.js"
 
   type InfiniteLoaderProps = {
     /** Classes for the wrapper, or the target when used standalone. */
@@ -9,13 +9,15 @@
     direction?: "top" | "bottom"
     /** Changing this value resets the controller and rechecks the target. */
     resetKey?: unknown
-    triggerLoad: () => Promise<void>
+    /** Receives the controller for this list. Resolving marks a page loaded by default. */
+    triggerLoad: (state: LoaderState) => Promise<void>
     loopTimeout?: number
     loopDetectionTimeout?: number
     loopMaxCalls?: number
     /** Detects the nearest scroll container. Set root to null to use the viewport. */
     intersectionOptions?: IntersectionObserverInit
-    loaderState: LoaderState
+    /** Omit to use a private controller for this component. */
+    loaderState?: LoaderState
     /** Omit to render just the target and status UI next to your list. */
     children?: Snippet
     loading?: Snippet
@@ -35,7 +37,7 @@
     loopDetectionTimeout = 2000,
     loopMaxCalls = 5,
     intersectionOptions = {},
-    loaderState,
+    loaderState = new LoaderState(),
     children,
     loading: loadingSnippet,
     noResults: noResultsSnippet,
@@ -176,7 +178,7 @@
     const isCurrent = () => !destroyed && request === current && pending
     state.status = STATUS.LOADING
     try {
-      await triggerLoad()
+      await triggerLoad(state)
       if (state.resetVersion !== version) return
       if (state.status === STATUS.LOADING) state.loaded()
       if (!isCurrent()) return

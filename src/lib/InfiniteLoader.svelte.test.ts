@@ -19,7 +19,7 @@ function renderLoader(
   target: HTMLElement = document.body
 ) {
   const loaderState = new LoaderState()
-  const triggerLoad = vi.fn(async () => {})
+  const triggerLoad = vi.fn<ComponentProps<typeof InfiniteLoader>["triggerLoad"]>(async () => {})
   const component = mount(InfiniteLoader, {
     target,
     props: {
@@ -32,6 +32,34 @@ function renderLoader(
   flushSync()
   return { loaderState, triggerLoad, component }
 }
+
+it("keeps a private controller across pages and isolates it from other loaders", async () => {
+  const first = renderLoader({ loaderState: undefined })
+  Observer.current.intersect()
+  await tick()
+  const state = first.triggerLoad.mock.calls[0][0]
+  expect(state).toBeInstanceOf(LoaderState)
+  expect(state.isFirstLoad).toBe(false)
+  first.triggerLoad.mockImplementationOnce(async (controller) => controller.complete())
+  Observer.current.intersect()
+  await tick()
+  expect(first.triggerLoad.mock.calls[1][0]).toBe(state)
+  expect(document.body.textContent).toContain("No more data")
+  const second = renderLoader({ loaderState: undefined })
+  Observer.current.intersect()
+  await tick()
+  expect(second.triggerLoad.mock.calls[0][0]).not.toBe(state)
+  await unmount(first.component)
+  await unmount(second.component)
+})
+
+it("passes the supplied controller to the callback", async () => {
+  const { component, loaderState, triggerLoad } = renderLoader()
+  Observer.current.intersect()
+  await tick()
+  expect(triggerLoad.mock.calls[0][0]).toBe(loaderState)
+  await unmount(component)
+})
 
 it("uses the nearest scroll container to observe and preserve top position", async () => {
   const outer = document.createElement("section")
