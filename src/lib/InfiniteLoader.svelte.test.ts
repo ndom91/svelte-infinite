@@ -978,3 +978,13 @@ it("ignores retained manual controls after unmount", async () => {
   await load()
   expect(triggerLoad).not.toHaveBeenCalled()
 })
+
+it("disposes the cooldown timer on unmount", async () => {
+  vi.useFakeTimers()
+  const { component } = renderLoader({ loopMaxCalls: 1 })
+  Observer.current.intersect()
+  await tick()
+  expect(vi.getTimerCount()).toBe(1)
+  await unmount(component)
+  expect(vi.getTimerCount()).toBe(0)
+})

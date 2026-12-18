@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, untrack, type Snippet } from "svelte"
   import { STATUS, LoaderState, createRequests } from "./loaderState.svelte.js"
+  import { createLoopGuard } from "./loopGuard.svelte.js"
   import { findScrollContainer, margins, trackPosition } from "./scroll.js"
 
   type InfiniteLoaderProps = {
@@ -63,9 +64,11 @@
   let targetNode: HTMLDivElement
   let defaultButton = $state<HTMLButtonElement>()
   const requests = createRequests(() => loaderState)
-  let coolingOff = $state(false)
-  let loadTimes: number[] = []
-  let coolingOffTimer: ReturnType<typeof setTimeout> | undefined
+  const loop = $derived.by(() => {
+    void loaderState.resetVersion
+    return manual ? undefined : createLoopGuard()
+  })
+  $effect.pre(() => loop?.dispose)
 
   const showLoading = $derived(loaderState.status === STATUS.LOADING)
   const showError = $derived(loaderState.status === STATUS.ERROR)
@@ -82,37 +85,6 @@
     previousKey = resetKey
   })
 
-  $effect.pre(() => {
-    if (manual) {
-      clearTimeout(coolingOffTimer)
-      coolingOff = false
-      loadTimes = []
-    }
-  })
-
-  // Reset even when the controller was already READY or a request is still in flight.
-  $effect.pre(() => {
-    void loaderState.resetVersion
-    coolingOff = false
-    loadTimes = []
-    return () => clearTimeout(coolingOffTimer)
-  })
-
-  function trackLoad() {
-    if (loaderState.status !== STATUS.READY) return
-
-    const now = performance.now()
-    loadTimes = loadTimes.filter((time) => now - time < loopDetectionTimeout)
-    loadTimes.push(now)
-    if (loadTimes.length >= loopMaxCalls) {
-      loadTimes = []
-      coolingOff = true
-      coolingOffTimer = setTimeout(() => {
-        coolingOff = false
-      }, loopTimeout)
-    }
-  }
-
   function resolveRoot(node: Element) {
     return intersectionOptions.root === undefined
       ? findScrollContainer(node, horizontal)
@@ -121,7 +93,7 @@
 
   function canLoad() {
     if (disabled || requests.busy) return false
-    return showError || (loaderState.status === STATUS.READY && (manual || !coolingOff))
+    return showError || (loaderState.status === STATUS.READY && !loop?.coolingOff)
   }
 
   function canObserve() {
@@ -131,7 +103,7 @@
   async function attemptLoad() {
     if (!canLoad()) return
 
-    const automatic = !manual
+    const guard = loop
     const edge = direction
     const position = prepend
       ? trackPosition(targetNode, resolveRoot(targetNode) ?? document, horizontal)
@@ -139,7 +111,9 @@
     await requests.run(
       triggerLoad,
       (isCurrent) => {
-        if (automatic && !manual) trackLoad()
+        if (guard && guard === loop && loaderState.status === STATUS.READY) {
+          guard.record(loopMaxCalls, loopDetectionTimeout, loopTimeout)
+        }
         if (!position || showError) return
         return tick().then(() => {
           if (
@@ -237,7 +211,7 @@
       {:else}
         <div class="infinite-no-data">No more data</div>
       {/if}
-    {:else if coolingOff && !manual && !showError}
+    {:else if loop?.coolingOff && !showError}
       {#if coolingOffSnippet}
         {@render coolingOffSnippet()}
       {:else}
